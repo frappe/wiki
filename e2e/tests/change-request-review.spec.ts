@@ -108,6 +108,53 @@ test.describe('Change request review', () => {
 		await expect(installation).toContainText('## Upgrade from v15');
 	});
 
+	test('shows where each changed page lives', async ({
+		page,
+		request,
+		wiki,
+	}) => {
+		const space = await wiki.space({
+			pages: [
+				{ title: 'Accounting', children: [{ title: 'Taxes' }] },
+				{ title: 'Stock', children: [{ title: 'Overview' }] },
+			],
+		});
+		const stock = space.page('Stock');
+		const changeRequest = await callMethod<{ name: string }>(
+			request,
+			`${CR_METHOD}.create_change_request`,
+			{ wiki_space: space.name, title: 'Nested changes' },
+		);
+		await callMethod(request, `${CR_METHOD}.apply_cr_operations`, {
+			name: changeRequest.name,
+			base_version: null,
+			operations: [
+				{
+					type: 'create_node',
+					temp_key: 'tmp-1',
+					title: 'e-Invoice',
+					parent_key: space.page('Taxes').doc_key,
+				},
+				{
+					type: 'update_content',
+					doc_key: stock.children[0].doc_key,
+					content: 'Edited',
+				},
+			],
+		});
+
+		await page.goto(
+			`/wiki-app/spaces/${space.name}/change-requests/${changeRequest.name}`,
+		);
+		const pathOf = (title: string) =>
+			page
+				.getByTestId('page-diff')
+				.filter({ hasText: title })
+				.getByTestId('page-diff-path');
+		await expect(pathOf('e-Invoice')).toHaveText('Accounting / Taxes');
+		await expect(pathOf('Overview')).toHaveText('Stock');
+	});
+
 	test('an empty page says so instead of showing a blank diff', async ({
 		page,
 		request,
