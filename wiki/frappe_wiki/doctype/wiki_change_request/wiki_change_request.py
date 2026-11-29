@@ -1527,12 +1527,11 @@ def rendered_changes(
 			**change,
 			"base": _rendered_side(base_items.get(key), base_contents.get(key), wiki_space),
 			"head": _rendered_side(head_items.get(key), head_contents.get(key), wiki_space),
-		}
-		if change["change_type"] == "reordered":
-			page["location"] = {
+			"location": {
 				"base": _node_location(base_items, key),
 				"head": _node_location(head_items, key),
-			}
+			},
+		}
 		pages.append(page)
 	return pages
 

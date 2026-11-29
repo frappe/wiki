@@ -342,6 +342,32 @@ class TestWikiChangeRequest(FrappeTestCase):
 		self.assertEqual(location["base"]["total"], 2)
 		self.assertIsInstance(location["base"]["path"], list)
 
+	def test_review_reports_where_each_changed_page_lives(self):
+		space = create_test_wiki_space()
+		guides = create_test_wiki_document(space.root_group, title="Guides", is_group=1)
+		edited = create_test_wiki_document(guides.name, title="Edited")
+		removed = create_test_wiki_document(guides.name, title="Removed")
+		guides_key, edited_key, removed_key = (
+			frappe.get_value("Wiki Document", doc.name, "doc_key") for doc in (guides, edited, removed)
+		)
+
+		cr = create_change_request(space.name, "CR locations")
+		result = apply_cr_operations(
+			cr.name,
+			None,
+			[
+				{"type": "create_node", "temp_key": "tmp-1", "title": "Added", "parent_key": guides_key},
+				{"type": "update_content", "doc_key": edited_key, "content": "changed"},
+				{"type": "delete_node", "doc_key": removed_key},
+			],
+		)
+		added_key = result["temp_key_map"]["tmp-1"]
+
+		pages = {p["doc_key"]: p for p in get_change_request_review(cr.name)["pages"]}
+		self.assertEqual(pages[added_key]["location"]["head"]["path"], ["Guides"])
+		self.assertEqual(pages[edited_key]["location"]["head"]["path"], ["Guides"])
+		self.assertEqual(pages[removed_key]["location"]["base"]["path"], ["Guides"])
+
 	def test_diff_skips_order_index_churn_with_unchanged_position(self):
 		"""Reordering renumbers every sibling, but pages that didn't actually move
 		(same position) must not show up as spurious 'reordered' changes."""

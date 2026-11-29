@@ -7,6 +7,10 @@
 			class="flex min-h-11 items-center gap-2 border-b border-outline-gray-1 bg-surface-gray-1 px-4 py-2"
 		>
 			<span :class="pageIcon" class="size-4 shrink-0 text-ink-gray-5" aria-hidden="true" />
+			<template v-if="parentPath">
+				<bdi class="max-w-[40%] shrink-0 truncate text-base text-ink-gray-5" data-testid="page-diff-path">{{ parentPath }}</bdi>
+				<span class="-mx-1 shrink-0 text-base text-ink-gray-5" aria-hidden="true">/</span>
+			</template>
 			<template v-if="oldTitle">
 				<span class="truncate text-base text-ink-gray-5 line-through">{{ oldTitle }}</span>
 				<span class="lucide-arrow-right size-3.5 shrink-0 text-ink-gray-5" aria-hidden="true" />
@@ -164,6 +168,14 @@ const oldTitle = computed(() => {
 	return before && props.page.head && before !== props.page.head.title
 		? before
 		: null;
+});
+// A reorder shows its before and after paths in the body instead.
+const parentPath = computed(() => {
+	if (props.page.change_type === 'reordered') return '';
+	const location = props.page.head
+		? props.page.location?.head
+		: props.page.location?.base;
+	return location?.path?.join(' / ') || '';
 });
 const pageIcon = computed(() => {
 	if (props.page.is_group) return 'lucide-folder';
