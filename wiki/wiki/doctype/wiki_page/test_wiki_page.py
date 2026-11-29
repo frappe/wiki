@@ -2,10 +2,10 @@
 # See license.txt
 
 import frappe
-from frappe.tests import IntegrationTestCase
 from frappe.utils import get_test_client
 
 from wiki.frappe_wiki.doctype.wiki_document.test_wiki_document import _make_request
+from wiki.tests import WikiTestCase as IntegrationTestCase
 
 
 class TestLegacyWikiPageRoute(IntegrationTestCase):
