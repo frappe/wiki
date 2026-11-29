@@ -273,6 +273,31 @@ def _import_repo_image(
 	return file_doc.file_url
 
 
+def _delete_unused_images(space: frappe.Document) -> None:
+	"""Delete the space's imported repo images that no page in the space links to any more."""
+	root_lft, root_rgt = frappe.db.get_value("Wiki Document", space.root_group, ["lft", "rgt"])
+	contents = frappe.get_all(
+		"Wiki Document",
+		filters=[["lft", ">=", root_lft], ["rgt", "<=", root_rgt]],
+		pluck="content",
+		limit=0,
+	)
+	used = "\n".join(content or "" for content in contents)
+	images = frappe.get_all(
+		"File",
+		filters={
+			"attached_to_doctype": "Wiki Space",
+			"attached_to_name": space.name,
+			"file_name": ["like", "gitimg-%"],
+		},
+		fields=["name", "file_url"],
+		limit=0,
+	)
+	for image in images:
+		if image.file_url not in used:
+			frappe.delete_doc("File", image.name, ignore_permissions=True)
+
+
 def _rewrite_image_links(
 	content: str,
 	source_path: str,
@@ -1138,6 +1163,7 @@ def sync_space(
 				repo, tree, space.docs_subdir, token, space=space
 			)
 		counts = _sync_to_live(space, nodes, root_content, _root_landing, head_sha)
+		_delete_unused_images(space)
 		_record_success(space_name, head_sha)
 		_finalize_sync_log(log_name, "Success", commit_sha=head_sha, counts=counts)
 	except Exception as exception:
