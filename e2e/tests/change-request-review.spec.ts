@@ -115,8 +115,12 @@ test.describe('Change request review', () => {
 	}) => {
 		const space = await wiki.space({
 			pages: [
-				{ title: 'Accounting', children: [{ title: 'Taxes' }] },
-				{ title: 'Stock', children: [{ title: 'Overview' }] },
+				{
+					title: 'Accounting',
+					is_group: true,
+					children: [{ title: 'Taxes', is_group: true }],
+				},
+				{ title: 'Stock', is_group: true, children: [{ title: 'Overview' }] },
 			],
 		});
 		const stock = space.page('Stock');
