@@ -28,7 +28,7 @@ A repeat visit reads the catalog from the disk cache, so it is translated from t
   - `clear_translation_version()`: deletes it. Runs from the `clear_cache` hook (migrate, `bench clear-cache`) and on `Translation` `on_update` and `on_trash`.
   - `set_cache_headers()`: an `after_request` hook. It sets `Cache-Control: private, max-age=31536000` on a successful GET of `wiki.api.get_translations` that carries `v`.
 - `get_boot()` adds `translations_version`.
-- `wiki.api.get_translations` becomes GET only and takes `lang`. An unknown `lang` falls back to the request language, the same as Frappe's `get_boot_translations`.
+- `wiki.api.get_translations` takes `lang`. An unknown `lang` falls back to the request language, the same as Frappe's `get_boot_translations`.
 
 Frappe v15 has no `frappe.local.response_headers` and no `http_cache`, but every supported version runs `after_request` hooks on API responses. That keeps one code path.
 
