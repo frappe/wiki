@@ -65,4 +65,4 @@ for (const key in globalComponents) {
 	app.component(key, globalComponents[key]);
 }
 
-app.mount('#app');
+window.translationsLoaded.then(() => app.mount('#app'));

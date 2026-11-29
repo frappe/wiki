@@ -136,7 +136,15 @@ doc_events = {
 		"on_update": "wiki.wiki.crawler_cache.clear_crawler_cache",
 		"on_trash": "wiki.wiki.crawler_cache.clear_crawler_cache",
 	},
+	"Translation": {
+		"on_update": "wiki.translation.clear_translation_version",
+		"on_trash": "wiki.translation.clear_translation_version",
+	},
 }
+
+clear_cache = "wiki.translation.clear_translation_version"
+
+after_request = ["wiki.translation.set_cache_headers"]
 
 # The cached sitemap also lists the site's other pages (Builder, Web Page, ...),
 # which change without touching the wiki but always clear the website cache.
