@@ -196,6 +196,7 @@ import { useRouter } from 'vue-router';
 
 import { rollSpaceAvatar } from '@/lib/spaceAvatar.js';
 import { generatedIdentityPatch } from '@/lib/spaceIdentity.js';
+import { slugify } from '@/stores/draftWorkspace/utils';
 
 const emit = defineEmits(['created']);
 const isOpen = defineModel({ type: Boolean });
@@ -484,15 +485,6 @@ watch(
 		if (fullName) formError.value = '';
 	},
 );
-
-function slugify(text) {
-	return text
-		.toLowerCase()
-		.trim()
-		.replace(/[^\w\s-]/g, '')
-		.replace(/[\s_-]+/g, '-')
-		.replace(/^-+|-+$/g, '');
-}
 
 watch(
 	() => newSpace.space_name,
