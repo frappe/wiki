@@ -48,7 +48,18 @@ The version lives in Wiki, not Frappe, because `get_translation_version()` only 
 
 ## Progress
 
-- [ ] Backend
-- [ ] Frontend
-- [ ] Tests
-- [ ] Timings
+- [x] Backend
+- [x] Frontend
+- [x] Tests: the unit tests pass on Frappe develop and v15. Two of the three E2E tests fail on `develop` and all pass on this branch.
+- [x] Timings
+
+### Timings
+
+Fast 3G (150 ms RTT, 1.6 Mbps), Arabic, time until the sidebar paints. The local server does not gzip, so the first visit is slow on both.
+
+| | First visit | Reload | Reload label |
+|---|---|---|---|
+| `develop` | 18248 ms | 253 ms | Overview |
+| This branch | 18150 ms | 251 ms | نظرة عامّة |
+
+The catalog downloads alongside the bundle on a first visit and comes from the disk cache on a reload, so waiting for it costs nothing measurable.
