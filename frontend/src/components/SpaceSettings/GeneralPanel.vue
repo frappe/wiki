@@ -18,7 +18,7 @@
 		<SettingsRow
 			:title="__('Page Title Suffix')"
 			:description="
-				__('Added to the browser title of pages with no meta title, e.g. Workflow | ERPNext Documentation')
+				__('Added to the browser title of pages with no meta title, e.g. Workflow | ERPNext Documentation. Defaults to the space name.')
 			"
 		>
 			<FormControl
@@ -26,7 +26,7 @@
 				class="w-64"
 				type="text"
 				:disabled="savingSuffix"
-				:placeholder="__('e.g. ERPNext Documentation')"
+				:placeholder="space.doc?.space_name"
 				@blur="saveTitleSuffix"
 				@keydown.enter="$event.target.blur()"
 			/>

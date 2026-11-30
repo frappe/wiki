@@ -386,11 +386,12 @@ class WikiDocument(NestedSet):
 	def get_meta_title(self, wiki_space: dict | None) -> str:
 		"""The page's <title>: its own meta title, else its title plus the space's suffix.
 
-		A suffix the title already contains is not added again.
+		The suffix defaults to the space name. A suffix the title already contains is not added again.
 		"""
 		if self.meta_title:
 			return self.meta_title
-		suffix = (wiki_space or {}).get("meta_title_suffix")
+		wiki_space = wiki_space or {}
+		suffix = wiki_space.get("meta_title_suffix") or wiki_space.get("space_name")
 		if not suffix or suffix in self.title:
 			return self.title
 		return f"{self.title} | {suffix}"
