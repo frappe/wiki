@@ -377,11 +377,23 @@ class WikiDocument(NestedSet):
 		# get_cached_value can't cache a lookup by filters, so resolve the name and read by it.
 		space_name = root_group and frappe.db.get_value("Wiki Space", {"root_group": root_group}, "name")
 		wiki_space = space_name and frappe.get_cached_value(
-			"Wiki Space", space_name, ["name", "space_name", "route"], as_dict=True
+			"Wiki Space", space_name, ["name", "space_name", "route", "meta_title_suffix"], as_dict=True
 		)
 		if memo is not None:
 			memo["wiki_space"] = wiki_space or None
 		return wiki_space or None
+
+	def get_meta_title(self, wiki_space: dict | None) -> str:
+		"""The page's <title>: its own meta title, else its title plus the space's suffix.
+
+		A suffix the title already contains is not added again.
+		"""
+		if self.meta_title:
+			return self.meta_title
+		suffix = (wiki_space or {}).get("meta_title_suffix")
+		if not suffix or suffix in self.title:
+			return self.title
+		return f"{self.title} | {suffix}"
 
 	def get_space_name(self) -> str | None:
 		return self.wiki_space or (self.get_wiki_space() or {}).get("name")
@@ -634,7 +646,7 @@ class WikiDocument(NestedSet):
 		}
 
 		metatags = {
-			"title": self.meta_title or self.title,
+			"title": self.get_meta_title(wiki_space),
 			"og:site_name": wiki_space.get("space_name") if wiki_space else None,
 		}
 		if self.meta_description:

@@ -596,6 +596,29 @@ class TestGetWebContextMetaTags(WikiDocumentTestBase):
 
 		self.assertEqual(context["canonical_url"], frappe.utils.get_url("/" + doc.route))
 
+	def test_title_suffix_from_space_when_meta_title_unset(self):
+		"""A space's meta_title_suffix is added to pages without a meta title, once."""
+		root_group = create_test_wiki_document(self, "Root Suffix Group", is_group=True)
+		plain = create_test_wiki_document(self, "Workflow", parent=root_group.name, slug="workflow")
+		named = create_test_wiki_document(
+			self, "Intro to ERPNext Documentation", parent=root_group.name, slug="intro"
+		)
+		custom = create_test_wiki_document(self, "Settings", parent=root_group.name, slug="settings")
+		space = create_test_wiki_space(self, "Suffix Space", "suffix-space", root_group.name)
+		space.meta_title_suffix = "ERPNext Documentation"
+		space.save()
+
+		custom.meta_title = "Custom Meta Title"
+		custom.save()
+
+		def title_of(doc):
+			doc.reload()
+			return doc.get_web_context()["metatags"]["title"]
+
+		self.assertEqual(title_of(plain), "Workflow | ERPNext Documentation")
+		self.assertEqual(title_of(named), "Intro to ERPNext Documentation")
+		self.assertEqual(title_of(custom), "Custom Meta Title")
+
 
 class TestRenderedPageMetaTags(WikiDocumentTestBase):
 	"""
