@@ -630,6 +630,31 @@ class TestContentSanitization(unittest.TestCase):
 		self.assertIn("<iframe", result)
 		self.assertIn('src="https://www.youtube.com/embed/x"', result)
 
+	def test_embed_iframe_keeps_its_permissions(self):
+		result = render_markdown(
+			'<iframe src="https://www.youtube.com/embed/x" allow="autoplay; encrypted-media"'
+			' referrerpolicy="strict-origin-when-cross-origin"></iframe>'
+		)
+		self.assertIn('allow="autoplay; encrypted-media"', result)
+		self.assertIn('referrerpolicy="strict-origin-when-cross-origin"', result)
+
+	def test_data_uri_image_survives(self):
+		result = render_markdown('<img src="data:image/png;base64,iVBORw0KGgo=" alt="shot">')
+		self.assertIn('src="data:image/png;base64,iVBORw0KGgo="', result)
+
+	def test_data_uri_is_dropped_outside_image_sources(self):
+		for html in (
+			'<a href="data:text/html,x">a</a>',
+			'<a href="da&#9;ta:text/html,x">a</a>',
+			'<a href="\x01data:text/html,x">a</a>',
+			'<iframe src="data:text/html,x"></iframe>',
+		):
+			with self.subTest(html=html):
+				self.assertNotIn("text/html", render_markdown(html))
+
+	def test_word_break_opportunity_survives(self):
+		self.assertIn("long<wbr>url", render_markdown("long<wbr>url"))
+
 	def test_iframe_cannot_carry_script(self):
 		js_scheme = render_markdown('<iframe src="javascript:alert(1)"></iframe>')
 		self.assertNotIn("javascript:", js_scheme)

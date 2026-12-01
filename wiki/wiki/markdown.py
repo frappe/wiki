@@ -680,19 +680,33 @@ def _apply_heading_slugs_and_toc(tokens) -> list[dict]:
 	return headings
 
 
+_URL_IGNORED_CHARS = re.compile(r"[\t\n\r]")
+_URL_LEADING_CHARS = "".join(chr(code) for code in range(0x21))
+
+
+def _keep_data_uris_on_images_only(element: str, attribute: str, value: str) -> str | None:
+	url = _URL_IGNORED_CHARS.sub("", value).lstrip(_URL_LEADING_CHARS).lower()
+	if url.startswith("data:") and (element, attribute) != ("img", "src"):
+		return None
+	return value
+
+
 # Author markdown renders raw HTML, so the output is sanitized first. Allowlists are
 # coerced to sets because version-15 ships them as lists; SVG draw attributes are allowed
 # on every element so inline icon geometry survives; iframe is allowed for author embeds,
 # kept safe by leaving srcdoc out of the attributes and dropping non-http(s) schemes.
 _WIKI_HTML_SANITIZER = nh3.Cleaner(
-	tags=set(acceptable_elements) | set(svg_elements) | {"iframe", "picture"},
+	tags=set(acceptable_elements) | set(svg_elements) | {"iframe", "picture", "wbr"},
 	attributes={
-		"*": set(acceptable_attributes) | set(svg_attributes) | {"clip-rule", "download", "rel", "srcset"}
+		"*": set(acceptable_attributes)
+		| set(svg_attributes)
+		| {"allow", "clip-rule", "download", "referrerpolicy", "rel", "srcset"}
 	},
+	attribute_filter=_keep_data_uris_on_images_only,
 	generic_attribute_prefixes={"data-", "aria-"},
 	clean_content_tags={"script", "style"},
 	filter_style_properties=set(bleach_allowlist.all_styles) | {"gap", "row-gap"},
-	url_schemes=nh3.ALLOWED_URL_SCHEMES | {"wiki"},
+	url_schemes=nh3.ALLOWED_URL_SCHEMES | {"data", "wiki"},
 	link_rel=None,
 	strip_comments=True,
 )
