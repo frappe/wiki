@@ -16,6 +16,23 @@
 		</SettingsRow>
 
 		<SettingsRow
+			:title="__('Page Title Suffix')"
+			:description="
+				__('Added to the browser title of pages with no meta title, e.g. Workflow | ERPNext Documentation. Defaults to the space name.')
+			"
+		>
+			<FormControl
+				v-model="titleSuffix"
+				class="w-64"
+				type="text"
+				:disabled="savingSuffix"
+				:placeholder="space.doc?.space_name"
+				@blur="saveTitleSuffix"
+				@keydown.enter="$event.target.blur()"
+			/>
+		</SettingsRow>
+
+		<SettingsRow
 			:title="__('Route Prefix')"
 			:description="routeDescription"
 		>
@@ -221,6 +238,8 @@ const props = defineProps({
 
 const spaceName = ref('');
 const savingName = ref(false);
+const titleSuffix = ref('');
+const savingSuffix = ref(false);
 const isPublished = ref(true);
 const updatingPublishSetting = ref(false);
 const showDeleteDialog = ref(false);
@@ -262,6 +281,7 @@ watch(
 	(doc) => {
 		if (doc) {
 			spaceName.value = doc.space_name || '';
+			titleSuffix.value = doc.meta_title_suffix || '';
 			isPublished.value = Boolean(doc.is_published);
 		}
 	},
@@ -301,6 +321,25 @@ async function saveSpaceName() {
 		toast.error(error.messages?.[0] || __('Failed to rename the space'));
 	} finally {
 		savingName.value = false;
+	}
+}
+
+async function saveTitleSuffix() {
+	const saved = props.space.doc?.meta_title_suffix || '';
+	const next = titleSuffix.value.trim();
+	if (next === saved) {
+		titleSuffix.value = saved;
+		return;
+	}
+	savingSuffix.value = true;
+	try {
+		await props.space.setValue.submit({ meta_title_suffix: next });
+		titleSuffix.value = next;
+	} catch (error) {
+		titleSuffix.value = saved;
+		toast.error(error.messages?.[0] || __('Failed to save the title suffix'));
+	} finally {
+		savingSuffix.value = false;
 	}
 }
 

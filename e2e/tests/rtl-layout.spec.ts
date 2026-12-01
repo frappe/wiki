@@ -112,10 +112,11 @@ test('an Arabic user reads English names with numbers in their written order', a
 		.locator(`a[href="${space.url()}"]`)
 		.filter({ has: page.locator('.font-mono') });
 	await expectReadsLeftToRight(card, '12', 'Guides');
-	const pageCount = (
-		await card.locator('.font-mono').first().innerText()
-	).trim();
-	await expectReadsLeftToRight(card, pageCount, 'pages');
+	const countLine = card
+		.locator('span[dir="auto"]')
+		.filter({ has: page.locator('.font-mono') });
+	const pageCount = (await countLine.locator('.font-mono').innerText()).trim();
+	await expectReadsLeftToRight(countLine, pageCount, 'pages');
 
 	await page.goto(space.url('page', space.page('4 Notes').name));
 	const tree = page.locator('aside [role="treeitem"]');

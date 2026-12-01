@@ -44,6 +44,7 @@ class WikiSpace(Document):
 		is_published: DF.Check
 		last_edited: DF.Datetime | None
 		light_mode_logo: DF.AttachImage | None
+		meta_title_suffix: DF.Data | None
 		navbar_items: DF.Table[TopBarItem]
 		root_group: DF.Link | None
 		route: DF.Data
