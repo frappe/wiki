@@ -651,7 +651,7 @@ class TestRenderedPageMetaTags(WikiDocumentTestBase):
 		doc.meta_image = "/files/rendered-preview.png"
 		doc.save()
 		doc.reload()
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		response = _make_request(
 			self.TEST_CLIENT,
@@ -677,7 +677,7 @@ class TestRenderedPageMetaTags(WikiDocumentTestBase):
 			parent=space.root_group,
 			slug=self._unique("meta-render-fallback-doc"),
 		)
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		with patch("wiki.api.og_image.get_preview_from_html", return_value=FAKE_JPEG):
 			response = _make_request(
@@ -752,7 +752,7 @@ class TestRenderedPageTranslations(WikiDocumentTestBase):
 		return doc
 
 	def _render(self, doc):
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		response = _make_request(
 			self.TEST_CLIENT,
 			"get",
@@ -811,7 +811,7 @@ class TestRenderedPageDirection(WikiDocumentTestBase):
 		route = f"dir-{frappe.generate_hash(length=6)}"
 		space = create_test_wiki_space(self, "Direction Space", route, None, roles=[("Guest", "Read")])
 		self.page = create_test_wiki_document(self, "Page", parent=space.root_group, slug=f"page-{route}")
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 	def _html_tag(self, accept_language):
 		response = _make_request(
@@ -847,7 +847,7 @@ class TestDisableIndexing(WikiDocumentTestBase):
 		self.child = create_test_wiki_document(
 			self, "Child Page", parent=self.group.name, slug=f"child-{route}"
 		)
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 	def _html(self, doc):
 		response = _make_request(self.TEST_CLIENT, "get", f"/{doc.route}", headers={"Accept": "text/html"})
@@ -858,7 +858,7 @@ class TestDisableIndexing(WikiDocumentTestBase):
 		doc.reload()
 		doc.disable_indexing = 1
 		doc.save()
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 	def _sitemap_routes(self):
 		return _sitemap_routes(_make_request(self.TEST_CLIENT, "get", "/sitemap.xml").get_data(as_text=True))
@@ -1133,7 +1133,7 @@ class TestRenderedPageBreadcrumbs(WikiDocumentTestBase):
 			parent=group.name,
 			slug=self._unique("breadcrumb-render-doc"),
 		)
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		response = _make_request(
 			self.TEST_CLIENT,
@@ -2353,7 +2353,7 @@ class TestRenderedPageActions(WikiDocumentTestBase):
 		)
 		space.db_set(space_values)
 		doc = create_test_wiki_document(self, "Page Actions Doc", parent=space.root_group)
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		response = _make_request(self.TEST_CLIENT, "get", f"/{doc.route}", headers={"Accept": "text/html"})
 		self.assertEqual(response.status_code, 200)
 		return response.get_data(as_text=True)
@@ -2420,7 +2420,7 @@ class TestMarkdownContentNegotiation(WikiDocumentTestBase):
 			content=markdown_content,
 		)
 		create_test_wiki_space(self, "MD Test Space", route, root_group.name, roles=[("Guest", "Read")])
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		response = _make_request(
 			self.TEST_CLIENT,
@@ -2450,7 +2450,7 @@ class TestMarkdownContentNegotiation(WikiDocumentTestBase):
 			content="# Some content",
 		)
 		create_test_wiki_space(self, "HTML Test Space", route, root_group.name, roles=[("Guest", "Read")])
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		response = _make_request(
 			self.TEST_CLIENT,
@@ -2477,7 +2477,7 @@ class TestMarkdownContentNegotiation(WikiDocumentTestBase):
 
 		# Unpublish after creation since validation prevents inserting unpublished pages
 		frappe.db.set_value("Wiki Document", page.name, "is_published", 0)
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		response = _make_request(
 			self.TEST_CLIENT,
@@ -2500,7 +2500,7 @@ class TestMarkdownContentNegotiation(WikiDocumentTestBase):
 			content="# Unicode: éèê",
 		)
 		create_test_wiki_space(self, "Charset Space", route, root_group.name, roles=[("Guest", "Read")])
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		response = _make_request(
 			self.TEST_CLIENT,
@@ -2541,7 +2541,7 @@ class TestCrawlerEndpoints(WikiDocumentTestBase):
 		)
 		if not published:
 			frappe.db.set_value("Wiki Document", page.name, "is_published", 0)
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		return space, page
 
 	def test_md_route_returns_markdown_with_frontmatter(self):
@@ -2612,7 +2612,7 @@ class TestCrawlerEndpoints(WikiDocumentTestBase):
 		create_test_wiki_space(
 			self, "MD Slug Space", self._unique("crawl"), root_group.name, roles=[("Guest", "Read")]
 		)
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		response = _make_request(self.TEST_CLIENT, "get", f"/{page.route}")
 
@@ -2687,7 +2687,7 @@ class TestSpaceLlmsTxt(WikiDocumentTestBase):
 
 		frappe.db.set_value("Wiki Document", draft.name, "is_published", 0)
 		clear_wiki_tree_cache(space.name)
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		return frappe._dict(
 			space=space,
@@ -2753,7 +2753,7 @@ class TestSpaceLlmsTxt(WikiDocumentTestBase):
 		)
 		hostile.meta_description = "First line\n- [Injected](https://evil.example/inject.md)"
 		hostile.save()
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		body = _make_request(self.TEST_CLIENT, "get", f"/{tree.space.route}/llms.txt").get_data(as_text=True)
 
@@ -2793,7 +2793,7 @@ class TestSpaceLlmsTxt(WikiDocumentTestBase):
 			self, "Orphan Space", self._unique("orphan"), None, roles=[("Guest", "Read")]
 		)
 		frappe.db.set_value("Wiki Space", orphan.name, "root_group", self._unique("gone"))
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		response = _make_request(self.TEST_CLIENT, "get", "/llms.txt")
 
@@ -2813,7 +2813,7 @@ class TestSpaceLlmsTxt(WikiDocumentTestBase):
 		added = create_test_wiki_document(
 			self, "Added Later", parent=tree.space.root_group, slug=self._unique("added")
 		)
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		body = _make_request(self.TEST_CLIENT, "get", f"/{tree.space.route}/llms.txt").get_data(as_text=True)
 		self.assertIn(f"/{added.route}.md", body)
@@ -3020,6 +3020,33 @@ class TestStale404CacheInvalidation(WikiDocumentTestBase):
 		doc.reload()
 		self.assertEqual(doc.route, new_route)
 		self.assertIsInstance(self._resolve(new_route), WikiDocumentRenderer)
+
+
+class TestSpaceRouteRename(WikiDocumentTestBase):
+	def test_update_routes_moves_root_and_nested_routes(self):
+		old_route = f"ur-{frappe.generate_hash(length=6)}"
+		space = create_test_wiki_space(self, f"Space {old_route}", old_route, None)
+		group = create_test_wiki_document(self, "Group", parent=space.root_group, slug="group", is_group=True)
+		page = create_test_wiki_document(self, "Page", parent=group.name, slug="page")
+		self.assertEqual(page.route, f"{old_route}/group/page")
+
+		new_route = f"{old_route}-renamed"
+		space.reload()
+		result = space.update_routes(new_route)
+
+		self.assertEqual(result["updated_count"], 3)
+		routes = {
+			name: frappe.db.get_value("Wiki Document", name, "route")
+			for name in (space.root_group, group.name, page.name)
+		}
+		self.assertEqual(
+			routes,
+			{
+				space.root_group: new_route,
+				group.name: f"{new_route}/group",
+				page.name: f"{new_route}/group/page",
+			},
+		)
 
 
 class TestSpaceUrlFirstPage(WikiDocumentTestBase):
@@ -3723,7 +3750,7 @@ class TestOGImageEndpoint(OGImageTestBase):
 	TEST_CLIENT = get_test_client()
 
 	def _get(self, route, **kwargs):
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		return _make_request(
 			self.TEST_CLIENT,
 			"get",

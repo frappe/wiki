@@ -75,7 +75,8 @@ def render_jpeg(ctx: dict, width: int, height: int) -> bytes:
 			for name, weight in FONTS
 		],
 	}
-	result = subprocess.run(
+	# Fixed argv with no shell; the card data goes in on stdin as JSON.
+	result = subprocess.run(  # nosemgrep: frappe-subprocess-exec
 		[shutil.which("node"), frappe.get_app_path("wiki", "og", "og_satori.mjs")],
 		input=json.dumps(payload).encode(),
 		capture_output=True,
@@ -226,7 +227,7 @@ def _read_asset(url: str) -> bytes | None:
 		path = os.path.normpath(os.path.join(assets_dir, url.removeprefix("/assets/")))
 		if not path.startswith(assets_dir + os.sep) or not os.path.isfile(path):
 			return None
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal
+		# nosemgrep: frappe-security-file-traversal
 		with open(path, "rb") as f:
 			return f.read()
 

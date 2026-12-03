@@ -1,11 +1,12 @@
 import frappe
 from frappe import _
+from frappe.query_builder import Case
 from frappe.utils.nestedset import get_descendants_of
 
 from wiki.utils import see_latest_rows_after_lock_wait
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 def get_sync_sha(space: str) -> str | None:
 	"""The commit a git-synced space last synced, for reader pages that reload after a sync.
 
@@ -357,27 +358,16 @@ def _batch_update_sort_order(siblings: list[str]) -> None:
 	if not valid_siblings:
 		return
 
-	# Build a single UPDATE query with CASE WHEN
-	case_parts = []
-	names = []
+	WikiDocument = frappe.qb.DocType("Wiki Document")
+	sort_order = Case()
 	for idx, name in valid_siblings:
-		case_parts.append(f"WHEN %s THEN {idx}")
-		names.append(name)
+		sort_order = sort_order.when(WikiDocument.name == name, idx)
 
-	if not names:
-		return
-
-	case_sql = " ".join(case_parts)
-	placeholders = ", ".join(["%s"] * len(names))
-
-	frappe.db.sql(
-		f"""
-		UPDATE `tabWiki Document`
-		SET sort_order = CASE name {case_sql} END
-		WHERE name IN ({placeholders})
-		""",
-		tuple(names + names),
-	)
+	(
+		frappe.qb.update(WikiDocument)
+		.set(WikiDocument.sort_order, sort_order)
+		.where(WikiDocument.name.isin([name for _idx, name in valid_siblings]))
+	).run()
 
 
 def _get_wiki_space_for_document(doc_name: str) -> str | None:
