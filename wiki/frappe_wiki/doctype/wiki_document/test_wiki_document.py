@@ -2326,6 +2326,28 @@ class TestWikiDocumentPdfDownload(WikiDocumentTestBase):
 
 		self.assertIn("<h2", page.rendered_content_for_pdf)
 
+	def test_print_format_numbers_pages_without_a_trailing_page_break(self):
+		from bs4 import BeautifulSoup
+		from frappe.utils.pdf import get_print_format_styles
+
+		root_group = create_test_wiki_document(self, "Root PDF Layout", is_group=True)
+		page = create_test_wiki_document(
+			self, "Paged Page", parent=root_group.name, content="Body", slug="paged-page"
+		)
+		create_test_wiki_space(self, "PDF Layout Space", "pdf-layout-space", root_group.name)
+
+		html = frappe.get_print(
+			"Wiki Document", page.name, print_format="Standard Wiki Document", no_letterhead=1
+		)
+		soup = BeautifulSoup(html, "html.parser")
+
+		# wkhtmltopdf turns a page break after the last element into a blank last page.
+		self.assertIsNone(soup.find(class_="page-break"))
+		self.assertIsNotNone(soup.select_one("#footer-html .page"))
+		self.assertIsNotNone(soup.select_one("#footer-html .topage"))
+		# wkhtmltopdf drops the top margin when a footer comes without a bottom margin.
+		self.assertIn("margin-bottom", [style.name for style in get_print_format_styles(soup)])
+
 	def test_download_pdf_blocked_when_space_turns_it_off(self):
 		root_group = create_test_wiki_document(self, "Root PDF Off", is_group=True)
 		page = create_test_wiki_document(self, "No Download Page", parent=root_group.name)
