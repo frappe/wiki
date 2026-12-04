@@ -746,7 +746,7 @@ class TestWikiChangeRequest(FrappeTestCase):
 			return lock(space_name)
 
 		def record_page_write(query, *args, **kwargs):
-			if re.match(r"\s*(update|insert into)\s+`tabWiki Document`", str(query), re.IGNORECASE):
+			if re.match(r'\s*(update|insert into)\s+[`"]tabWiki Document[`"]', str(query), re.IGNORECASE):
 				events.append("write page")
 			return sql(query, *args, **kwargs)
 
@@ -777,7 +777,7 @@ class TestWikiChangeRequest(FrappeTestCase):
 			return lock()
 
 		def record_page_write(query, *args, **kwargs):
-			if re.match(r"\s*(update|insert into)\s+`tabWiki Document`", str(query), re.IGNORECASE):
+			if re.match(r'\s*(update|insert into)\s+[`"]tabWiki Document[`"]', str(query), re.IGNORECASE):
 				events.append("write page")
 			return sql(query, *args, **kwargs)
 

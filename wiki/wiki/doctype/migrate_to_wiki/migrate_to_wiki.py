@@ -12,7 +12,8 @@ from frappe.model.document import Document
 
 # www/docs/user/manual/en/accounts/bank-reconciliation.md
 # docs_change_dict and the tree generators are working state for one run, not fields to save.
-class MigrateToWiki(Document):  # nosemgrep: frappe-modifying-but-not-committing-other-method
+# nosemgrep: frappe-modifying-but-not-comitting-other-method, frappe-modifying-but-not-committing-other-method
+class MigrateToWiki(Document):
 	# app_name = erpnext_documentation
 	# docs_directory = www/docs/user/manual/en
 	# assets_directory = www/docs/assets/img
