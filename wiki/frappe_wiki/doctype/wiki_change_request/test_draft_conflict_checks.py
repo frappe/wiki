@@ -237,7 +237,7 @@ class TestBatchAfterALockWait(DraftFixture, WikiFixtureMixin, WikiTestCase):
 		space = self.wiki.space(pages=[{"title": "Page", "content": "Start."}])
 		self.cr = create_change_request(space.name, "Draft")
 		self.key = frappe.db.get_value("Wiki Document", {"parent_wiki_document": space.root_group}, "doc_key")
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		frappe.db.get_value("Wiki Change Request", self.cr.name, "operation_version")
 
 		conf = frappe.conf

@@ -52,7 +52,7 @@ def get_user_info() -> dict:
 	}
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 def get_translations(lang: str | None = None):
 	if lang not in get_all_languages():
 		lang = frappe.local.lang
@@ -77,7 +77,7 @@ def _save_webp_without_overwrite(image, name: str) -> str:
 	for _ in range(5):
 		path = get_files_path(name)
 		try:
-			# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal
+			# nosemgrep: frappe-security-file-traversal
 			f = open(path, "xb")
 		except FileExistsError:
 			name = get_file_name(name, frappe.generate_hash(length=6))

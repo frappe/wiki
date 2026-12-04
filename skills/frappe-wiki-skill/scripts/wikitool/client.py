@@ -99,6 +99,8 @@ class Frappectl:
 		return self._run(["doc", "list", doctype, "--fields", ",".join(fields), "--all", "--json"])
 
 	def _run(self, args: list[str], stdin: str | None = None) -> Any:
+		# A local CLI helper, not app code: argv is a list with no shell.
+		# nosemgrep: frappe-subprocess-exec
 		proc = subprocess.run(self.prefix + args, input=stdin, capture_output=True, text=True)
 		if proc.returncode != 0:
 			lines = [ln for ln in proc.stderr.splitlines() if ln.startswith("error:")]

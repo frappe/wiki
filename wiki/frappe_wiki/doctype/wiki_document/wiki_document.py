@@ -910,7 +910,8 @@ class WikiDocumentRenderer(BaseRenderer):
 		context["fingerprint_js_url"] = fingerprint_js_url()
 		context["telemetry"] = reader_config()
 
-		html = frappe.render_template("templates/wiki/document.html", context)
+		# The template is a literal path owned by this app; only the context varies.
+		html = frappe.render_template("templates/wiki/document.html", context)  # nosemgrep: frappe-ssti
 		response = self.build_response(html)
 		# This URL has two representations, so every response from it -- HTML
 		# included -- has to tell caches which header picked this one.
@@ -1226,7 +1227,7 @@ def get_page_html(name: str) -> dict:
 	}
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 def get_page_data(route: str) -> dict:
 	"""Page data for client-side navigation between pages of an already rendered space."""
 	doc_name = frappe.db.get_value(
@@ -1239,7 +1240,7 @@ def get_page_data(route: str) -> dict:
 	return doc.get_navigation_data()
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 def download_pdf(route: str):
 	doc_name = frappe.db.get_value(
 		"Wiki Document", {"route": route, "is_group": 0, "is_external_link": 0}, "name"

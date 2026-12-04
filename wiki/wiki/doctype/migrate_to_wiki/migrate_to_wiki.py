@@ -11,6 +11,8 @@ from frappe.model.document import Document
 
 
 # www/docs/user/manual/en/accounts/bank-reconciliation.md
+# docs_change_dict and the tree generators are working state for one run, not fields to save.
+# nosemgrep: frappe-modifying-but-not-comitting-other-method, frappe-modifying-but-not-committing-other-method
 class MigrateToWiki(Document):
 	# app_name = erpnext_documentation
 	# docs_directory = www/docs/user/manual/en
@@ -165,8 +167,6 @@ class MigrateToWiki(Document):
 		}
 		wiki_sidebar_item.update(wiki_sidebar_item_dict)
 		wiki_sidebar_item.save()
-
-	frappe.db.commit()
 
 	def copy_assets(self):
 		shutil.copytree(
