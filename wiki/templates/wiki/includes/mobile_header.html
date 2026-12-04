@@ -13,7 +13,7 @@
                 {% for item in navbar_items %}
                     {% if item.icon %}
                     <a href="{{ item.url }}"
-                       target="_blank" rel="noopener noreferrer"
+                       target="_blank" rel="noopener"
                        title="{{ item.label }}"
                        class="p-2 text-[var(--ink-gray-5)] hover:text-[var(--ink-gray-9)] hover:bg-[var(--surface-gray-2)] rounded-5 transition-colors duration-200">
                         {{ render_icon(item.icon) }}
@@ -188,14 +188,14 @@
                 {% for item in navbar_items %}
                     {% if item.icon %}
                     <a href="{{ item.url }}"
-                       target="_blank" rel="noopener noreferrer"
+                       target="_blank" rel="noopener"
                        title="{{ item.label }}"
                        class="p-2 text-[var(--ink-gray-5)] hover:text-[var(--ink-gray-9)] hover:bg-[var(--surface-gray-2)] rounded-5 transition-colors duration-200">
                         {{ render_icon(item.icon, "w-5 h-5") }}
                     </a>
                     {% else %}
                     <a href="{{ item.url }}"
-                       target="_blank" rel="noopener noreferrer"
+                       target="_blank" rel="noopener"
                        class="px-2 py-1.5 text-sm text-[var(--ink-gray-5)] hover:text-[var(--ink-gray-9)] hover:bg-[var(--surface-gray-2)] rounded-5 transition-colors duration-200">
                         {{ item.label }}
                     </a>
