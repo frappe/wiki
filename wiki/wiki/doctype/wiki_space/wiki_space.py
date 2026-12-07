@@ -94,6 +94,16 @@ class WikiSpace(Document):
 			return 0
 		return len(get_descendants_of("Wiki Document", self.root_group, ignore_permissions=True))
 
+	def before_print(self, print_settings=None):
+		from wiki.api.space_pdf import collect_pdf_pages
+
+		self.pdf_contents, self.pdf_pages = collect_pdf_pages(self)
+
+	def after_rename(self, old_name, new_name, merge=False):
+		from wiki.api.space_pdf import clear_space_pdfs
+
+		clear_space_pdfs(old_name)
+
 	def on_trash(self):
 		self.delete_linked_content()
 
@@ -105,6 +115,7 @@ class WikiSpace(Document):
 		and queues a job per row. The page side effects run once for the space.
 		"""
 		from wiki.api.og_image import clear_cached_cards
+		from wiki.api.space_pdf import clear_space_pdfs
 		from wiki.frappe_wiki.doctype.wiki_document.wiki_document import (
 			WIKI_CONTENT_CACHE_KEY,
 			clear_wiki_tree_cache,
@@ -147,6 +158,7 @@ class WikiSpace(Document):
 		# Files and the search index live outside the transaction, so a rollback must not touch them.
 		frappe.db.after_commit.add(lambda: [clear_cached_cards(doc_key) for doc_key in doc_keys])
 		frappe.db.after_commit.add(lambda: remove_docs_from_index(page_names))
+		frappe.db.after_commit.add(lambda: clear_space_pdfs(self.name))
 
 	def get_documents(self) -> list[dict]:
 		"""The tree under the root group, plus any document stamped with this space outside it."""
