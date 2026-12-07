@@ -45,7 +45,8 @@ it with correct invalidation.
 ## Flow
 
 1. Reader clicks "Download space" in the page actions menu.
-2. `GET wiki.api.space_pdf.download_space_pdf?space=<name>`:
+2. `POST wiki.api.space_pdf.download_space_pdf` with `space`. POST, because
+   a missing file queues a build, and a GET skips the CSRF check:
    - file for the current fingerprint exists: respond with the PDF;
    - else: enqueue `build_space_pdf` on the `long` queue (deduplicated by
      space) and respond `202 {"status": "building"}`.

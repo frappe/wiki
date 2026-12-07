@@ -133,13 +133,15 @@ def build_space_pdf(space: str) -> None:
 
 	# Through a temp file, so a concurrent download never reads a half-written PDF.
 	tmp = f"{path}.tmp-{frappe.generate_hash(length=8)}"
+	# `path` comes from _cache_path, built only from our own sha256 digests.
+	# nosemgrep: frappe-security-file-traversal
 	with open(tmp, "wb") as f:
 		f.write(pdf)
 	os.replace(tmp, path)
 	clear_space_pdfs(space, keep=path)
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 def download_space_pdf(space: str):
 	"""The space's PDF when it is ready. Otherwise queue a build and answer 202."""
 	space_doc = frappe.get_cached_doc("Wiki Space", space)
@@ -151,6 +153,7 @@ def download_space_pdf(space: str):
 	fingerprint = space_fingerprint(space_doc)
 	path = _cache_path(space_doc.name, fingerprint)
 	if os.path.exists(path):
+		# nosemgrep: frappe-security-file-traversal
 		with open(path, "rb") as f:
 			frappe.local.response.filecontent = f.read()
 		frappe.local.response.filename = space_pdf_filename(space_doc)

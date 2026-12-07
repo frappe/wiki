@@ -6,7 +6,7 @@ import type { WikiFactory } from '../helpers/factory';
  * CI has no server-side Chromium, so the PDF bytes are mocked. The polling
  * flow, the menu state and the download itself are real.
  */
-const ENDPOINT = '**/api/method/wiki.api.space_pdf.download_space_pdf?*';
+const ENDPOINT = '**/api/method/wiki.api.space_pdf.download_space_pdf';
 
 async function openReader(page: Page, wiki: WikiFactory) {
 	const space = await wiki.space({
@@ -108,8 +108,9 @@ test.describe('Download space as PDF', () => {
 			storageState: { cookies: [], origins: [] },
 		});
 
-		const response = await guest.get(
-			`/api/method/wiki.api.space_pdf.download_space_pdf?space=${space.name}`,
+		const response = await guest.post(
+			'/api/method/wiki.api.space_pdf.download_space_pdf',
+			{ data: { space: space.name } },
 		);
 
 		// 202 while the build is queued; 200 if a worker with a renderer was faster.

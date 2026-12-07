@@ -244,14 +244,23 @@
             downloadSpace() {
                 return this.runDownload('space', 'download_space', async () => {
                     const space = {{ ({"name": wiki_space.name, "route": wiki_space.route} if wiki_space else None) | tojson }};
-                    const url = `/api/method/wiki.api.space_pdf.download_space_pdf?space=${encodeURIComponent(space.name)}`;
+                    // POST, because a missing PDF queues a build.
+                    const request = () => fetch('/api/method/wiki.api.space_pdf.download_space_pdf', {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-Frappe-CSRF-Token': window.CSRF_TOKEN
+                        },
+                        body: JSON.stringify({ space: space.name })
+                    });
                     // A big space can take minutes to build; past this the worker is most likely down.
                     const deadline = Date.now() + 10 * 60 * 1000;
 
-                    let response = await fetch(url, { credentials: 'same-origin' });
+                    let response = await request();
                     while (response.status === 202 && Date.now() < deadline) {
                         await new Promise((resolve) => setTimeout(resolve, 2000));
-                        response = await fetch(url, { credentials: 'same-origin' });
+                        response = await request();
                     }
                     return { response, filename: `${space.route.split('/').pop() || 'wiki'}.pdf` };
                 });

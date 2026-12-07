@@ -45,10 +45,10 @@ async function openReader(page: Page, wiki: WikiFactory, telemetry: object) {
 		}),
 	);
 	for (const endpoint of [
-		'wiki.frappe_wiki.doctype.wiki_document.wiki_document.download_pdf',
-		'wiki.api.space_pdf.download_space_pdf',
+		'**/api/method/wiki.frappe_wiki.doctype.wiki_document.wiki_document.download_pdf?*',
+		'**/api/method/wiki.api.space_pdf.download_space_pdf',
 	]) {
-		await page.route(`**/api/method/${endpoint}?*`, (request) =>
+		await page.route(endpoint, (request) =>
 			request.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4' }),
 		);
 	}
