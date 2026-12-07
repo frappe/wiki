@@ -44,11 +44,14 @@ async function openReader(page: Page, wiki: WikiFactory, telemetry: object) {
 			body: STUB_CLIENT,
 		}),
 	);
-	await page.route(
-		'**/api/method/wiki.frappe_wiki.doctype.wiki_document.wiki_document.download_pdf?*',
-		(request) =>
+	for (const endpoint of [
+		'wiki.frappe_wiki.doctype.wiki_document.wiki_document.download_pdf',
+		'wiki.api.space_pdf.download_space_pdf',
+	]) {
+		await page.route(`**/api/method/${endpoint}?*`, (request) =>
 			request.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4' }),
-	);
+		);
+	}
 
 	// CI serves plain http on a non-localhost host, which has no navigator.clipboard.
 	await page.addInitScript(() => {
@@ -99,7 +102,18 @@ async function pickPageAction(
 }
 
 const ACTIONS = [
-	{ text: 'Download', action: 'download', inMenu: true, closesMenu: true },
+	{
+		text: 'Download this page as a PDF',
+		action: 'download',
+		inMenu: true,
+		closesMenu: true,
+	},
+	{
+		text: 'Download every page as one PDF',
+		action: 'download_space',
+		inMenu: true,
+		closesMenu: true,
+	},
 	{
 		text: 'Copy page as Markdown',
 		action: 'copy',

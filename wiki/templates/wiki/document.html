@@ -23,16 +23,16 @@
                 <h1 id="wiki-page-title" class="text-4xl-semibold text-[var(--ink-gray-9)]">{{ doc.title }}</h1>
                 <div class="flex items-center gap-2">
                     <button @click="downloadPage()"
-                            :disabled="downloadInProgress"
-                            :aria-busy="downloadInProgress"
+                            :disabled="downloads.page.busy"
+                            :aria-busy="downloads.page.busy"
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm-medium text-[var(--ink-gray-7)] bg-[var(--surface-base)] border border-[var(--outline-gray-2)] rounded-6 hover:bg-[var(--surface-gray-1)] transition-colors duration-200 cursor-pointer disabled:cursor-wait disabled:opacity-70">
-                        <template x-if="!downloadInProgress">
+                        <template x-if="!downloads.page.busy">
                             {{ render_icon("download", "w-4 h-4") }}
                         </template>
-                        <template x-if="downloadInProgress">
+                        <template x-if="downloads.page.busy">
                             {{ render_icon("loader", "w-4 h-4 animate-spin") }}
                         </template>
-                        <span x-text='downloadInProgress ? {{ _("Preparing…") | tojson }} : {{ _("Download") | tojson }}'></span>
+                        <span x-text='downloads.page.busy ? {{ _("Preparing…") | tojson }} : {{ _("Download") | tojson }}'></span>
                     </button>
                     <button @click="copyMarkdown()"
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm-medium text-[var(--ink-gray-7)] bg-[var(--surface-base)] border border-[var(--outline-gray-2)] rounded-6 hover:bg-[var(--surface-gray-1)] transition-colors duration-200 cursor-pointer">
@@ -66,7 +66,8 @@
                     {% if wiki_space.allow_pdf_download or show_ai_actions %}
                     {% call more_menu() %}
                         {% if wiki_space.allow_pdf_download %}
-                        {{ download_action_item() }}
+                        {{ download_action_item(text=_("Download"), description=_("Download this page as a PDF"), action="downloadPage", state="downloads.page") }}
+                        {{ download_action_item(text=_("Download space"), description=_("Download every page as one PDF"), action="downloadSpace", state="downloads.space") }}
                         {% endif %}
                         {% if show_ai_actions %}
                         {{ page_action_item(text=_("Open in ChatGPT"), description=_("Ask ChatGPT about this page"), icon="openai", href_expr="getAIUrl('openai')", click="capturePageAction('chatgpt')", target="_blank") }}
@@ -159,6 +160,17 @@
             .catch(() => { readerPulse = undefined; });
     }
 
+    async function saveDownload(response, filename) {
+        const objectUrl = URL.createObjectURL(await response.blob());
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(objectUrl);
+    }
+
     // Initialize page content store and wikiPage component for reactive updates during navigation
     document.addEventListener('alpine:init', () => {
         Alpine.store('pageContent', {
@@ -174,7 +186,10 @@
         Alpine.data('wikiPage', () => ({
             // wikiDocument properties
             copied: false,
-            downloadInProgress: false,
+            downloads: {
+                page: { busy: false, failed: false },
+                space: { busy: false, failed: false },
+            },
 
             get markdown() {
                 return this.$store.pageContent?.markdown || '';
@@ -192,39 +207,54 @@
                 });
             },
 
-            async downloadPage() {
-                if (this.downloadInProgress) return;
-                this.downloadInProgress = true;
-
-                // Read the route fresh each click — SPA navigation updates window.location
-                // via history.pushState, so this stays in sync with the visible page.
-                const route = window.location.pathname.replace(/^\/+/, '');
-                const url = `/api/method/wiki.frappe_wiki.doctype.wiki_document.wiki_document.download_pdf?route=${encodeURIComponent(route)}`;
+            async runDownload(kind, action, request) {
+                const state = this.downloads[kind];
+                if (state.busy) return false;
+                state.busy = true;
+                state.failed = false;
 
                 try {
-                    const response = await fetch(url, { credentials: 'same-origin' });
-                    if (!response.ok) {
+                    const { response, filename } = await request();
+                    if (response.status !== 200) {
                         throw new Error(`Failed to download PDF: ${response.status}`);
                     }
-
-                    const objectUrl = URL.createObjectURL(await response.blob());
-                    const link = document.createElement('a');
-                    link.href = objectUrl;
-                    link.download = `${route.split('/').pop() || 'wiki-document'}.pdf`;
-                    document.body.appendChild(link);
-                    link.click();
-                    link.remove();
-                    URL.revokeObjectURL(objectUrl);
-                    capturePageAction('download');
+                    await saveDownload(response, filename);
+                    capturePageAction(action);
+                    return true;
                 } catch (err) {
-                    console.error('Failed to download PDF:', err);
-                    window.frappe?.show_alert?.({
-                        message: __('Unable to download this page right now.'),
-                        indicator: 'red'
-                    });
+                    console.error(err);
+                    state.failed = true;
+                    return false;
                 } finally {
-                    this.downloadInProgress = false;
+                    state.busy = false;
                 }
+            },
+
+            downloadPage() {
+                return this.runDownload('page', 'download', async () => {
+                    // Read the route fresh each click — SPA navigation updates window.location
+                    // via history.pushState, so this stays in sync with the visible page.
+                    const route = window.location.pathname.replace(/^\/+/, '');
+                    const url = `/api/method/wiki.frappe_wiki.doctype.wiki_document.wiki_document.download_pdf?route=${encodeURIComponent(route)}`;
+                    const response = await fetch(url, { credentials: 'same-origin' });
+                    return { response, filename: `${route.split('/').pop() || 'wiki-document'}.pdf` };
+                });
+            },
+
+            downloadSpace() {
+                return this.runDownload('space', 'download_space', async () => {
+                    const space = {{ ({"name": wiki_space.name, "route": wiki_space.route} if wiki_space else None) | tojson }};
+                    const url = `/api/method/wiki.api.space_pdf.download_space_pdf?space=${encodeURIComponent(space.name)}`;
+                    // A big space can take minutes to build; past this the worker is most likely down.
+                    const deadline = Date.now() + 10 * 60 * 1000;
+
+                    let response = await fetch(url, { credentials: 'same-origin' });
+                    while (response.status === 202 && Date.now() < deadline) {
+                        await new Promise((resolve) => setTimeout(resolve, 2000));
+                        response = await fetch(url, { credentials: 'same-origin' });
+                    }
+                    return { response, filename: `${space.route.split('/').pop() || 'wiki'}.pdf` };
+                });
             },
 
             getAIUrl(provider) {
