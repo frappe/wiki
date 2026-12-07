@@ -117,7 +117,7 @@ body {
   color: var(--ink-gray-8);
 }
 
-.wiki-tree > .wiki-item > a.wiki-row {
+a.wiki-row {
   padding-inline-start: 1.75rem;
 }
 
