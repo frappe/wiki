@@ -19,6 +19,7 @@ test.describe('Reader sidebar tree', () => {
 					title: 'Guides',
 					is_group: true,
 					children: [
+						{ title: 'Basics' },
 						{
 							title: 'Advanced',
 							is_group: true,
@@ -45,6 +46,22 @@ test.describe('Reader sidebar tree', () => {
 			new RegExp(`data-node-id="${referenceGroup.name}"`, 'g'),
 		);
 		expect(copies).toHaveLength(1);
+	});
+
+	test('a nested page lines up with the folders beside it', async ({
+		page,
+	}) => {
+		await page.goto(`/${deepPage.route}`);
+		const textStart = (name: string) =>
+			sidebar(page)
+				.locator('.wiki-row', { hasText: new RegExp(`^${name}$`) })
+				.evaluate((row) => {
+					const range = document.createRange();
+					range.selectNodeContents(row);
+					return Math.round(range.getClientRects()[0].left);
+				});
+
+		expect(await textStart('Basics')).toBe(await textStart('Advanced'));
 	});
 
 	test('a group stays open or closed across reloads', async ({ page }) => {
