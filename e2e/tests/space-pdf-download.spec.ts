@@ -13,7 +13,11 @@ async function openReader(page: Page, wiki: WikiFactory) {
 		roles: [{ role: 'Guest', permission_level: 'Read' }],
 		pages: [
 			{ title: 'Space PDF Intro' },
-			{ title: 'Space PDF Guide', children: [{ title: 'Space PDF Setup' }] },
+			{
+				title: 'Space PDF Guide',
+				is_group: true,
+				children: [{ title: 'Space PDF Setup' }],
+			},
 		],
 	});
 	await page.goto(`/${space.page('Space PDF Setup').route}`);
