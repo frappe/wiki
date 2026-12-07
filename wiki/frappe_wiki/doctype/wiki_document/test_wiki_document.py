@@ -2380,13 +2380,15 @@ class TestRenderedPageActions(WikiDocumentTestBase):
 		self.assertEqual(response.status_code, 200)
 		return response.get_data(as_text=True)
 
-	def test_download_action_shown_by_default(self):
+	def test_download_actions_shown_by_default(self):
 		html = self._render_public_page("pdf-on")
-		self.assertIn("downloadPage().finally", html)
+		self.assertIn("downloadPage().then", html)
+		self.assertIn("downloadSpace().then", html)
 
-	def test_download_action_hidden_when_space_turns_it_off(self):
+	def test_download_actions_hidden_when_space_turns_it_off(self):
 		html = self._render_public_page("pdf-off", allow_pdf_download=0)
-		self.assertNotIn("downloadPage().finally", html)
+		self.assertNotIn("downloadPage().then", html)
+		self.assertNotIn("downloadSpace().then", html)
 
 
 def _site_sitemap_module() -> str:
