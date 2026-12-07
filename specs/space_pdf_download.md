@@ -48,8 +48,11 @@ it with correct invalidation.
 2. `POST wiki.api.space_pdf.download_space_pdf` with `space`. POST, because
    a missing file queues a build, and a GET skips the CSRF check:
    - file for the current fingerprint exists: respond with the PDF;
-   - else: enqueue `build_space_pdf` on the `long` queue (deduplicated by
-     space) and respond `202 {"status": "building"}`.
+   - else: enqueue `build_space_pdf` on the `long` queue and respond
+     `202 {"status": "building"}`. Only the first request for a fingerprint
+     enqueues: it claims a Redis key with `SET NX` (10 min).
+     `enqueue(deduplicate=True)` is not atomic: readers who click at once each
+     delete the finished job, and one of them gets a 500.
    - failure remembered: throw, so the client stops polling.
 3. The menu item shows "Preparing…" and polls every 2 s until it gets the PDF,
    for up to 10 minutes.
@@ -88,5 +91,10 @@ it with correct invalidation.
   temp revert), `e2e/tests/space-pdf-download.spec.ts` (3 tests). The E2E mocks
   the PDF bytes because CI has no server-side Chromium.
 - Measured: 70 pages build in 2 s (7.6 MB); 1000 pages in 45 s (126 MB).
+- Retest over HTTP as Guest, worker included: 300 pages in 8 s (609 sheets,
+  31 MB), 500 pages in 16 s (1014 sheets, 51 MB). A cache hit answers in
+  about 70 ms. An edit rebuilds and deletes the old file. Ten readers clicking
+  at once got 500s from `deduplicate=True`; with the `SET NX` claim, 30
+  requests all answered 202 and ran exactly one build per edit.
 - Docs: `docs/reading/download-as-pdf.md`. The `download-pdf` screenshot still
   shows the menu with one Download row and needs a retake.

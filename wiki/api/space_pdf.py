@@ -24,6 +24,8 @@ from wiki.permissions import can_read_space
 WIKI_SPACE_PRINT_FORMAT = "Standard Wiki Space"
 CACHE_DIR_NAME = "wiki-space-pdf"
 FAILURE_TTL = 600
+# The reader stops polling after 10 minutes.
+BUILD_TTL = 600
 
 
 def space_outline(space) -> tuple[list[dict], list[dict]]:
@@ -107,6 +109,14 @@ def _failure_key(space_name: str, fingerprint: str) -> str:
 	return f"wiki_space_pdf_failed:{space_name}:{fingerprint}"
 
 
+def _claim_build(space_name: str, fingerprint: str) -> bool:
+	"""True for the one request that should queue this build."""
+	# Not enqueue(deduplicate=True): two readers clicking at once both delete the old job, and one gets a 500.
+	cache = frappe.cache()
+	key = cache.make_key(f"wiki_space_pdf_queued:{space_name}:{fingerprint}")
+	return bool(cache.set(key, 1, nx=True, ex=BUILD_TTL))
+
+
 def build_space_pdf(space: str) -> None:
 	space_doc = frappe.get_doc("Wiki Space", space)
 	fingerprint = space_fingerprint(space_doc)
@@ -164,13 +174,8 @@ def download_space_pdf(space: str):
 	if frappe.cache().get_value(_failure_key(space_doc.name, fingerprint)):
 		frappe.throw(_("Could not build the PDF for this space. Try again later."))
 
-	frappe.enqueue(
-		"wiki.api.space_pdf.build_space_pdf",
-		space=space_doc.name,
-		queue="long",
-		job_id=f"wiki-space-pdf-{space_doc.name}",
-		deduplicate=True,
-	)
+	if _claim_build(space_doc.name, fingerprint):
+		frappe.enqueue("wiki.api.space_pdf.build_space_pdf", space=space_doc.name, queue="long")
 	frappe.local.response.http_status_code = 202
 	return {"status": "building"}
 

@@ -93,11 +93,11 @@ class TestSpacePdf(IntegrationTestCase):
 		frappe.set_user("Guest")
 		with patch.object(space_pdf.frappe, "enqueue") as enqueue:
 			self.assertEqual(self.download(), {"status": "building"})
+			self.assertEqual(self.download(), {"status": "building"})
 
 		self.assertEqual(frappe.local.response.http_status_code, 202)
 		enqueue.assert_called_once()
 		self.assertEqual(enqueue.call_args.kwargs["space"], self.space.name)
-		self.assertTrue(enqueue.call_args.kwargs["deduplicate"])
 
 		with patch.object(space_pdf, "get_print", return_value=b"%PDF-space%"):
 			space_pdf.build_space_pdf(self.space.name)
