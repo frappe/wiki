@@ -2,7 +2,7 @@
 
 Date: 2026-12-07
 Issue: https://github.com/frappe/wiki/issues/1003
-Status: **Planned**
+Status: **Implemented & verified** on wiki.localhost (Frappe develop, Chrome) and wiki15.localhost (v15, wkhtmltopdf).
 
 ## Goal
 
@@ -50,7 +50,11 @@ it with correct invalidation.
    - else: enqueue `build_space_pdf` on the `long` queue (deduplicated by
      space) and respond `202 {"status": "building"}`.
    - failure remembered: throw, so the client stops polling.
-3. The menu item shows "Preparing…" and polls every 2 s until it gets the PDF.
+3. The menu item shows "Preparing…" and polls every 2 s until it gets the PDF,
+   for up to 10 minutes.
+4. On failure the row says "Download failed. Try again." and the menu stays
+   open. The reader has no `frappe.show_alert`, so the old page-download alert
+   never showed; both download rows now use this.
 
 ## Plan (tracer bullet)
 
@@ -74,4 +78,14 @@ it with correct invalidation.
 
 ## Progress
 
-- (filled in per phase)
+- Phase 1 and 2: `Standard Wiki Space` print format, shared
+  `templates/wiki/print/{styles,macros}.html`, `wiki/api/space_pdf.py`.
+  Titles in the print templates are now escaped.
+- Phase 3: "Download space" row, `runDownload` shared by both rows,
+  `download_space` telemetry action.
+- Phase 4: `wiki/tests/test_space_pdf.py` (9 tests, each guard checked by a
+  temp revert), `e2e/tests/space-pdf-download.spec.ts` (3 tests). The E2E mocks
+  the PDF bytes because CI has no server-side Chromium.
+- Measured: 70 pages build in 2 s (7.6 MB); 1000 pages in 45 s (126 MB).
+- Docs: `docs/reading/download-as-pdf.md`. The `download-pdf` screenshot still
+  shows the menu with one Download row and needs a retake.
