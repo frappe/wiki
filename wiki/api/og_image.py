@@ -242,7 +242,7 @@ def _read_cached(path: str) -> bytes | None:
 		# `path` only ever comes from _cache_path, which pins the directory and
 		# validates doc_key against DOC_KEY_PATTERN. The endpoint's `v` param is
 		# never used to look a file up.
-		# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal
+		# nosemgrep: frappe-security-file-traversal
 		with open(path, "rb") as f:
 			return f.read()
 	except FileNotFoundError:
@@ -254,7 +254,7 @@ def _write_cached(path: str, data: bytes) -> None:
 	tmp = f"{path}.tmp-{frappe.generate_hash(length=8)}"
 	# Same as _read_cached: `path` is _cache_path output and the suffix is a
 	# generated hash.
-	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-security-file-traversal
+	# nosemgrep: frappe-security-file-traversal
 	with open(tmp, "wb") as f:
 		f.write(data)
 	os.replace(tmp, path)
@@ -299,7 +299,7 @@ def render_og_html(ctx: dict) -> str:
 	"""
 	# The template path is a literal owned by this app; only `ctx` varies, and
 	# every value it carries is escaped in the template.
-	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-ssti
+	# nosemgrep: frappe-ssti
 	return frappe.render_template("templates/wiki/og_image.html", ctx)
 
 
@@ -467,7 +467,7 @@ def warm_og_image(name: str) -> None:
 		pass
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
+@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 @rate_limit(key="route", limit=60, seconds=60 * 60, ip_based=True)
 def og_image(route: str, v: str | None = None):
 	"""Serve the generated OG card for the page at ``route``.

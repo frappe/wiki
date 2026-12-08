@@ -176,7 +176,7 @@ class WikiFixtures:
 			# commit on their own) leaves rows the rollback cannot reach, and an
 			# uncommitted delete of those rows is itself rolled back -- which is
 			# how these suites came to leave spaces behind.
-			frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		finally:
 			frappe.flags.in_apply_merge_revision = previous_flag
 

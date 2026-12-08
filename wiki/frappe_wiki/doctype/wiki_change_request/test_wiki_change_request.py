@@ -342,6 +342,32 @@ class TestWikiChangeRequest(FrappeTestCase):
 		self.assertEqual(location["base"]["total"], 2)
 		self.assertIsInstance(location["base"]["path"], list)
 
+	def test_review_reports_where_each_changed_page_lives(self):
+		space = create_test_wiki_space()
+		guides = create_test_wiki_document(space.root_group, title="Guides", is_group=1)
+		edited = create_test_wiki_document(guides.name, title="Edited")
+		removed = create_test_wiki_document(guides.name, title="Removed")
+		guides_key, edited_key, removed_key = (
+			frappe.get_value("Wiki Document", doc.name, "doc_key") for doc in (guides, edited, removed)
+		)
+
+		cr = create_change_request(space.name, "CR locations")
+		result = apply_cr_operations(
+			cr.name,
+			None,
+			[
+				{"type": "create_node", "temp_key": "tmp-1", "title": "Added", "parent_key": guides_key},
+				{"type": "update_content", "doc_key": edited_key, "content": "changed"},
+				{"type": "delete_node", "doc_key": removed_key},
+			],
+		)
+		added_key = result["temp_key_map"]["tmp-1"]
+
+		pages = {p["doc_key"]: p for p in get_change_request_review(cr.name)["pages"]}
+		self.assertEqual(pages[added_key]["location"]["head"]["path"], ["Guides"])
+		self.assertEqual(pages[edited_key]["location"]["head"]["path"], ["Guides"])
+		self.assertEqual(pages[removed_key]["location"]["base"]["path"], ["Guides"])
+
 	def test_diff_skips_order_index_churn_with_unchanged_position(self):
 		"""Reordering renumbers every sibling, but pages that didn't actually move
 		(same position) must not show up as spurious 'reordered' changes."""
@@ -720,7 +746,7 @@ class TestWikiChangeRequest(FrappeTestCase):
 			return lock(space_name)
 
 		def record_page_write(query, *args, **kwargs):
-			if re.match(r"\s*(update|insert into)\s+`tabWiki Document`", str(query), re.IGNORECASE):
+			if re.match(r'\s*(update|insert into)\s+[`"]tabWiki Document[`"]', str(query), re.IGNORECASE):
 				events.append("write page")
 			return sql(query, *args, **kwargs)
 
@@ -751,7 +777,7 @@ class TestWikiChangeRequest(FrappeTestCase):
 			return lock()
 
 		def record_page_write(query, *args, **kwargs):
-			if re.match(r"\s*(update|insert into)\s+`tabWiki Document`", str(query), re.IGNORECASE):
+			if re.match(r'\s*(update|insert into)\s+[`"]tabWiki Document[`"]', str(query), re.IGNORECASE):
 				events.append("write page")
 			return sql(query, *args, **kwargs)
 
@@ -3607,7 +3633,7 @@ class TestConcurrentStructuralMerge(WikiFixtureMixin, FrappeTestCase):
 		root_key = frappe.db.get_value("Wiki Document", space.root_group, "doc_key")
 		create_cr_page(cr.name, root_key, "New", content="new")
 		frappe.db.set_value("Wiki Change Request", cr.name, "status", "Approved")
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		head = frappe.db.get_value("Wiki Change Request", cr.name, "head_revision")
 		self.commit_from_another_connection(
@@ -3621,7 +3647,7 @@ class TestConcurrentStructuralMerge(WikiFixtureMixin, FrappeTestCase):
 		space = self.wiki.space(pages=[{"title": "Page"}])
 		cr = create_change_request(space.name, "Add a page")
 		root_key = frappe.db.get_value("Wiki Document", space.root_group, "doc_key")
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		frappe.db.get_value("Wiki Change Request", cr.name, "operation_version")
 		self.commit_from_another_connection(
@@ -3649,7 +3675,7 @@ class TestConcurrentStructuralMerge(WikiFixtureMixin, FrappeTestCase):
 		for title in ("New A", "New B"):
 			create_cr_page(cr.name, root_key, title, content="new")
 		frappe.db.set_value("Wiki Change Request", cr.name, "status", "Approved")
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		earlier_rgt = frappe.db.get_value("Wiki Document", earlier.root_group, "rgt")
 		# What a merge adding five pages to the earlier space does to every space after it.
@@ -3660,6 +3686,6 @@ class TestConcurrentStructuralMerge(WikiFixtureMixin, FrappeTestCase):
 
 		merge_change_request(cr.name)
 		# Ends the stale snapshot, so the check below reads what the merge left.
-		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		assert_nested_set_follows_parents(self, later.root_group, expected_size=4)

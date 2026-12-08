@@ -1527,12 +1527,11 @@ def rendered_changes(
 			**change,
 			"base": _rendered_side(base_items.get(key), base_contents.get(key), wiki_space),
 			"head": _rendered_side(head_items.get(key), head_contents.get(key), wiki_space),
-		}
-		if change["change_type"] == "reordered":
-			page["location"] = {
+			"location": {
 				"base": _node_location(base_items, key),
 				"head": _node_location(head_items, key),
-			}
+			},
+		}
 		pages.append(page)
 	return pages
 
@@ -2023,7 +2022,7 @@ def retry_merge_after_resolution(name: str) -> str:
 			conflict_doc.insert(ignore_permissions=True)
 
 		if not frappe.flags.in_test:
-			frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		frappe.throw(
 			_("{0} new conflict(s) detected during merge retry.").format(len(new_conflicts)),
@@ -2141,7 +2140,7 @@ def _three_way_merge(cr: Document, space: Document) -> str:
 			conflict_doc.insert(ignore_permissions=True)
 
 		if not frappe.flags.in_test:
-			frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 		frappe.throw(_("Merge conflicts detected"), frappe.ValidationError)
 

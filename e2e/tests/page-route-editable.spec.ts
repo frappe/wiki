@@ -49,4 +49,29 @@ test.describe('Editable page route', () => {
 			page.locator('aside').getByText('Route Gamma', { exact: true }),
 		).toBeVisible({ timeout: 10000 });
 	});
+
+	test('derives the route from a non-Latin title and serves the merged page there', async ({
+		page,
+		wiki,
+	}) => {
+		const space = await wiki.space();
+		await page.goto(space.url());
+		await page.waitForLoadState('networkidle');
+
+		await openNewPageDialog(page);
+
+		const title = 'مرحبا بالعالم';
+		const route = `${space.route}/مرحبا-بالعالم`;
+		const dialog = page.getByRole('dialog');
+		await dialog.getByLabel('Title').fill(title);
+		await expect(dialog.getByLabel('Route')).toHaveValue(route);
+
+		await dialog.getByRole('button', { name: 'Save' }).click();
+		await page.waitForURL(/\/draft\//, { timeout: 15000 });
+		await page.getByRole('button', { name: 'Merge', exact: true }).click();
+		await page.waitForURL(/\/page\//, { timeout: 15000 });
+
+		await page.goto(`/${route}`);
+		await expect(page.locator('#wiki-page-title')).toHaveText(title);
+	});
 });

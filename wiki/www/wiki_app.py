@@ -7,6 +7,7 @@ from frappe.utils import get_system_timezone
 from wiki.api import get_user_info
 from wiki.api.og_image import cards_supported
 from wiki.telemetry import capture, default_properties
+from wiki.translation import get_translation_version
 from wiki.utils import get_asset_hash
 
 no_cache = 1
@@ -42,6 +43,7 @@ def get_boot():
 			"frappe_version": frappe.__version__,
 			"site_name": frappe.local.site,
 			"lang": frappe.local.lang,
+			"translations_version": get_translation_version(),
 			"read_only_mode": frappe.flags.read_only,
 			"system_timezone": get_system_timezone(),
 			"asset_hashes": get_asset_hashes(),

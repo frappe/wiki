@@ -9,7 +9,7 @@ import type { SeededPage, SeededSpace } from '../helpers/factory';
  * spec) directly on the Wiki Document. This spec covers the tracer path end
  * to end: open the panel, save, reopen to confirm persistence, then verify
  * the public page head actually emits the og/description/canonical tags —
- * and falls back to the page title when the fields are cleared.
+ * and falls back to the page title plus the space name when the fields are cleared.
  */
 test.describe('Page settings meta fields', () => {
 	let space: SeededSpace;
@@ -92,7 +92,7 @@ test.describe('Page settings meta fields', () => {
 		);
 
 		// Clear both fields — the public page must fall back to the page
-		// title in og:title, and drop the now-empty description tag rather
+		// title and space name in og:title, and drop the now-empty description tag rather
 		// than emit an empty one.
 		await page.goto(space.url('page', doc.name));
 		await expect(page.getByPlaceholder('Page title')).toHaveValue(doc.title, {
@@ -111,7 +111,7 @@ test.describe('Page settings meta fields', () => {
 		await page.goto(`/${doc.route}`);
 		await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
 			'content',
-			doc.title,
+			`${doc.title} | ${space.space_name}`,
 		);
 		await expect(page.locator('meta[name="description"]')).toHaveCount(0);
 		await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(

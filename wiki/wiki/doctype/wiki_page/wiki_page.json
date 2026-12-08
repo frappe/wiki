@@ -98,7 +98,7 @@
    "label": "Keywords"
   }
  ],
- "has_web_view": 1,
+ "has_web_view": 0,
  "index_web_pages_for_search": 1,
  "is_published_field": "published",
  "links": [
@@ -113,7 +113,7 @@
    "link_fieldname": "wiki_page"
   }
  ],
- "modified": "2024-09-04 17:06:27.584176",
+ "modified": "2026-11-29 23:05:00.000000",
  "modified_by": "Administrator",
  "module": "Wiki",
  "name": "Wiki Page",

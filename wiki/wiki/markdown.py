@@ -16,6 +16,9 @@ Supported types: note, tip, caution, danger, warning (alias for caution)
 import re
 
 import html5lib
+import nh3
+from bleach_allowlist import bleach_allowlist
+from frappe.utils.html_utils import acceptable_attributes, acceptable_elements, svg_attributes, svg_elements
 from markdown_it import MarkdownIt
 from markdown_it.common.utils import escapeHtml
 from markdown_it.token import Token
@@ -320,7 +323,6 @@ def _generate_pdf_html(url: str, filename: str = "") -> str:
 		f"</span>"
 		f"</div>"
 		f'<div class="wiki-pdf-scroll" data-role="scroll"></div>'
-		f'<noscript><a class="wiki-pdf-noscript" href="{url}">Open {safe_name}</a></noscript>'
 		f"</div>"
 		f"</div>"
 	)
@@ -678,6 +680,38 @@ def _apply_heading_slugs_and_toc(tokens) -> list[dict]:
 	return headings
 
 
+_URL_IGNORED_CHARS = re.compile(r"[\t\n\r]")
+_URL_LEADING_CHARS = "".join(chr(code) for code in range(0x21))
+
+
+def _keep_data_uris_on_images_only(element: str, attribute: str, value: str) -> str | None:
+	url = _URL_IGNORED_CHARS.sub("", value).lstrip(_URL_LEADING_CHARS).lower()
+	if url.startswith("data:") and (element, attribute) != ("img", "src"):
+		return None
+	return value
+
+
+# Author markdown renders raw HTML, so the output is sanitized first. Allowlists are
+# coerced to sets because version-15 ships them as lists; SVG draw attributes are allowed
+# on every element so inline icon geometry survives; iframe is allowed for author embeds,
+# kept safe by leaving srcdoc out of the attributes and dropping non-http(s) schemes.
+_WIKI_HTML_SANITIZER = nh3.Cleaner(
+	tags=set(acceptable_elements) | set(svg_elements) | {"iframe", "picture", "wbr"},
+	attributes={
+		"*": set(acceptable_attributes)
+		| set(svg_attributes)
+		| {"allow", "clip-rule", "download", "referrerpolicy", "rel", "srcset"}
+	},
+	attribute_filter=_keep_data_uris_on_images_only,
+	generic_attribute_prefixes={"data-", "aria-"},
+	clean_content_tags={"script", "style"},
+	filter_style_properties=set(bleach_allowlist.all_styles) | {"gap", "row-gap"},
+	url_schemes=nh3.ALLOWED_URL_SCHEMES | {"data", "wiki"},
+	link_rel=None,
+	strip_comments=True,
+)
+
+
 def render_markdown_with_toc(content: str) -> tuple[str, list]:
 	"""
 	Convert markdown content to HTML with callout support, and extract TOC headings.
@@ -711,7 +745,7 @@ def render_markdown_with_toc(content: str) -> tuple[str, list]:
 	if _TABLE_CODE_PIPE_SENTINEL in html:
 		html = html.replace(_TABLE_CODE_PIPE_SENTINEL, "|")
 
-	return fix_unbalanced_tags(html), headings
+	return _WIKI_HTML_SANITIZER.clean(fix_unbalanced_tags(html)), headings
 
 
 def fix_unbalanced_tags(html: str) -> str:

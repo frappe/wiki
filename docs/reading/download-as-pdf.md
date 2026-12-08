@@ -1,12 +1,12 @@
 ---
 title: Download as PDF
 ---
-Readers can save a page of a space as a PDF file, if the space allows it.
+Readers can save one page, or the whole space, as a PDF file, if the space allows it.
 
 ## Download a page
 
 1. Open the page in the reader.
-2. Click the arrow at the right of the button next to the page title.
+2. Click **...** next to the page title.
 3. Click **Download**.
 
 <picture>
@@ -18,12 +18,26 @@ The item shows **Preparing…** while the wiki makes the file. Then the browser 
 
 On a phone, the button is above the page title.
 
+## Download the whole space
+
+1. Open any page of the space in the reader.
+2. Click **...** next to the page title.
+3. Click **Download space**.
+
+The wiki makes the file in the background, so a large space can take a minute. The item shows **Preparing…** until the browser saves the file. The file name is the last part of the space URL, for example `raven.pdf`.
+
+The wiki keeps the file and gives it to the next reader at once. When a page of the space changes, the next download makes a new file.
+
 ## What the PDF contains
+
+A page PDF has:
 
 - The space name and the groups above the page.
 - The page title.
 - The **Last Updated** date.
 - The page content.
+
+A space PDF starts with the space name, the export date and a list of contents. The list shows the groups and pages in sidebar order, and each page in it is a link. Then each published page follows on a new sheet, the same as in a page PDF.
 
 The PDF does not have the sidebar, the header or the feedback widget.
 
@@ -40,8 +54,8 @@ The PDF does not have the sidebar, the header or the feedback widget.
   <img src="../images/reading/allow-pdf-setting-light.webp" alt="The Allow PDF Download switch in the Access panel">
 </picture>
 
-When it is off, the reader does not show **Download**, and the server refuses PDF requests for the pages of the space.
+When it is off, the reader does not show **Download** or **Download space**, and the server refuses PDF requests for the space and its pages.
 
 :::note
-A reader can download only pages that they can read. Groups and external links have no PDF.
+A reader can download only spaces and pages that they can read. Groups and external links have no PDF of their own, and a space PDF leaves out unpublished pages and external links.
 :::

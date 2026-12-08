@@ -1,0 +1,36 @@
+{% macro wiki_page(trail, title, modified, content) %}
+<div class="wiki-document-shell">
+	<header class="wiki-document-header">
+		{% if trail %}
+		<div class="wiki-document-eyebrow">
+			{% for segment in trail %}
+				{% if not loop.first %}<span class="sep">›</span>{% endif %}{{ segment | e }}
+			{% endfor %}
+		</div>
+		{% endif %}
+
+		<h1 class="wiki-document-title">{{ title | e }}</h1>
+
+		<div class="wiki-document-meta">
+			<div class="row">
+				<div class="col-xs-3">
+					<label>{{ _("Last Updated") }}</label>
+				</div>
+				<div class="col-xs-9">{{ modified }}</div>
+			</div>
+		</div>
+	</header>
+
+	<div class="wiki-document-content">
+		{{ content or "" }}
+	</div>
+</div>
+{% endmacro %}
+
+{% macro page_number_footer() %}
+<div id="footer-html" class="visible-pdf">
+	<p class="text-center small page-number">
+		{{ _("Page {0} of {1}").format('<span class="page"></span>', '<span class="topage"></span>') }}
+	</p>
+</div>
+{% endmacro %}

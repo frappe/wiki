@@ -3,6 +3,8 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.query_builder import Case
+from frappe.query_builder.functions import Concat, Length, Substring
 from frappe.website.utils import clear_cache as clear_website_cache
 
 from wiki.telemetry import capture
@@ -44,6 +46,7 @@ class WikiSpace(Document):
 		is_published: DF.Check
 		last_edited: DF.Datetime | None
 		light_mode_logo: DF.AttachImage | None
+		meta_title_suffix: DF.Data | None
 		navbar_items: DF.Table[TopBarItem]
 		root_group: DF.Link | None
 		route: DF.Data
@@ -91,6 +94,16 @@ class WikiSpace(Document):
 			return 0
 		return len(get_descendants_of("Wiki Document", self.root_group, ignore_permissions=True))
 
+	def before_print(self, print_settings=None):
+		from wiki.api.space_pdf import collect_pdf_pages
+
+		self.pdf_contents, self.pdf_pages = collect_pdf_pages(self)
+
+	def after_rename(self, old_name, new_name, merge=False):
+		from wiki.api.space_pdf import clear_space_pdfs
+
+		clear_space_pdfs(old_name)
+
 	def on_trash(self):
 		self.delete_linked_content()
 
@@ -102,6 +115,7 @@ class WikiSpace(Document):
 		and queues a job per row. The page side effects run once for the space.
 		"""
 		from wiki.api.og_image import clear_cached_cards
+		from wiki.api.space_pdf import clear_space_pdfs
 		from wiki.frappe_wiki.doctype.wiki_document.wiki_document import (
 			WIKI_CONTENT_CACHE_KEY,
 			clear_wiki_tree_cache,
@@ -144,6 +158,7 @@ class WikiSpace(Document):
 		# Files and the search index live outside the transaction, so a rollback must not touch them.
 		frappe.db.after_commit.add(lambda: [clear_cached_cards(doc_key) for doc_key in doc_keys])
 		frappe.db.after_commit.add(lambda: remove_docs_from_index(page_names))
+		frappe.db.after_commit.add(lambda: clear_space_pdfs(self.name))
 
 	def get_documents(self) -> list[dict]:
 		"""The tree under the root group, plus any document stamped with this space outside it."""
@@ -312,7 +327,7 @@ class WikiSpace(Document):
 		self.route = new_route
 		self.save()
 
-		# Document routes were rewritten with raw SQL (no per-doc hooks), so drop
+		# Document routes were rewritten in one bulk update (no per-doc hooks), so drop
 		# the website caches wholesale — stale website_404 entries would otherwise
 		# keep serving 404s for the renamed URLs.
 		clear_website_cache()
@@ -325,38 +340,31 @@ class WikiSpace(Document):
 		return {"updated_count": updated_count}
 
 	def _batch_update_document_routes(self, doc_names: list, old_route: str, new_route: str) -> int:
-		"""Batch update routes using SQL REPLACE."""
+		"""Move the routes of doc_names from old_route to new_route in one update."""
 		if not doc_names:
 			return 0
 
-		placeholders = ", ".join(["%s"] * len(doc_names))
-
-		# Wiki Document strips leading slashes in validate, so routes are always without leading slash
-		# Handle two cases:
-		# 1. Exact match (root group): old_route -> new_route
-		# 2. Prefix match (children): old_route/... -> new_route/...
-		frappe.db.sql(
-			f"""
-			UPDATE `tabWiki Document`
-			SET route = CASE
-				WHEN route = %s THEN %s
-				WHEN route LIKE %s THEN CONCAT(%s, SUBSTRING(route, %s))
-				ELSE route
-			END,
-			modified = NOW(),
-			modified_by = %s
-			WHERE name IN ({placeholders})
-			""",
-			(
-				old_route,  # exact match old route (root group)
-				new_route,  # replace with new route
-				f"{old_route}/%",  # starts with old route (children)
-				new_route,  # new prefix
-				len(old_route) + 1,  # substring position after old_route
-				frappe.session.user,
-				*doc_names,
-			),
+		# Wiki Document strips leading slashes in validate, so routes are always without leading slash.
+		# The root group matches old_route exactly; its descendants start with "old_route/".
+		WikiDocument = frappe.qb.DocType("Wiki Document")
+		new_document_route = (
+			Case()
+			.when(WikiDocument.route == old_route, new_route)
+			.when(
+				WikiDocument.route.like(f"{old_route}/%"),
+				Concat(
+					new_route, Substring(WikiDocument.route, len(old_route) + 1, Length(WikiDocument.route))
+				),
+			)
+			.else_(WikiDocument.route)
 		)
+		(
+			frappe.qb.update(WikiDocument)
+			.set(WikiDocument.route, new_document_route)
+			.set(WikiDocument.modified, frappe.utils.now())
+			.set(WikiDocument.modified_by, frappe.session.user)
+			.where(WikiDocument.name.isin(doc_names))
+		).run()
 
 		return len(doc_names)
 

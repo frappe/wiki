@@ -580,12 +580,6 @@ body.image-viewer-open {
   min-height: 4rem;
 }
 
-.wiki-rendered .wiki-pdf-noscript a {
-  display: block;
-  padding: 1rem;
-  text-align: center;
-}
-
 /* ---------- PDF full-screen viewer ---------- */
 body.wiki-pdf-viewer-open {
   overflow: hidden;

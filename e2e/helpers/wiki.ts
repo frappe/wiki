@@ -201,6 +201,7 @@ export async function createDraftAndOpenEditor(
  */
 export interface WikiSpace {
 	name: string;
+	space_name: string;
 	route: string;
 	is_published?: boolean;
 	creation?: string;

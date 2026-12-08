@@ -1,0 +1,57 @@
+{% include "templates/wiki/print/styles.html" %}
+{% from "templates/wiki/print/macros.html" import wiki_page, page_number_footer %}
+<style>
+	.wiki-space-pdf-page {
+		page-break-before: always;
+	}
+
+	.wiki-space-contents {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.wiki-space-contents li {
+		margin: 0.35rem 0;
+	}
+
+	.wiki-space-contents .group {
+		margin-top: 0.75rem;
+		font-weight: 600;
+	}
+
+	.wiki-space-contents a {
+		color: inherit;
+		text-decoration: none;
+	}
+</style>
+
+<div class="wiki-document-shell">
+	<header class="wiki-document-header">
+		<h1 class="wiki-document-title">{{ doc.space_name | e }}</h1>
+		<div class="wiki-document-meta">
+			<div class="row">
+				<div class="col-xs-3">
+					<label>{{ _("Exported On") }}</label>
+				</div>
+				<div class="col-xs-9">{{ frappe.utils.format_datetime(frappe.utils.now_datetime()) }}</div>
+			</div>
+		</div>
+	</header>
+
+	<h2>{{ _("Contents") }}</h2>
+	<ul class="wiki-space-contents">
+		{% for entry in doc.pdf_contents %}
+		<li style="padding-left: {{ entry.depth * 1.25 }}rem"{% if not entry.anchor %} class="group"{% endif %}>
+			{% if entry.anchor %}<a href="#{{ entry.anchor }}">{{ entry.title | e }}</a>{% else %}{{ entry.title | e }}{% endif %}
+		</li>
+		{% endfor %}
+	</ul>
+</div>
+
+{% for page in doc.pdf_pages %}
+<div class="wiki-space-pdf-page" id="{{ page.anchor }}">
+	{{ wiki_page(page.trail, page.title, page.modified, page.html) }}
+</div>
+{% endfor %}
+{{ page_number_footer() }}

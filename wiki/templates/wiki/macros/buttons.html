@@ -25,24 +25,26 @@
    Menu highlight colour. Every row in a page-actions menu uses it. #}
 {% set menu_row = "w-full flex items-center gap-2 min-h-7 px-2 py-1.5 rounded-4 text-base text-start text-[var(--ink-gray-7)] hover:bg-[var(--surface-alpha-gray-2)] transition-colors" %}
 
-{# Dropdown row that triggers downloadPage() and reflects the downloadInProgress state.
-   Keeps the dropdown open while preparing the PDF so the loading state stays visible. #}
-{% macro download_action_item() %}
-<button @click="downloadPage().finally(() => open = false)"
-        :disabled="downloadInProgress"
-        :aria-busy="downloadInProgress"
+{# Dropdown row that runs a download action and reflects its { busy, failed } state.
+   Stays open while preparing the PDF, and after a failure, so both states stay visible. #}
+{% macro download_action_item(text, description, action, state) %}
+<button @click="{{ action }}().then((done) => { if (done) open = false; })"
+        :disabled="{{ state }}.busy"
+        :aria-busy="{{ state }}.busy"
         class="{{ menu_row }} cursor-pointer disabled:cursor-wait disabled:opacity-70">
     <span class="flex shrink-0 items-center justify-center">
-        <template x-if="!downloadInProgress">
+        <template x-if="!{{ state }}.busy">
             {{ render_icon("download", "text-[var(--ink-gray-5)]") }}
         </template>
-        <template x-if="downloadInProgress">
+        <template x-if="{{ state }}.busy">
             {{ render_icon("loader", "text-[var(--ink-gray-5)] animate-spin") }}
         </template>
     </span>
     <div class="flex-1 min-w-0">
-        <div class="truncate" x-text='downloadInProgress ? {{ _("Preparing…") | tojson }} : {{ _("Download") | tojson }}'></div>
-        <div class="truncate text-p-sm text-[var(--ink-gray-5)]">{{ _("Download this page as a PDF") }}</div>
+        <div class="truncate" x-text='{{ state }}.busy ? {{ _("Preparing…") | tojson }} : {{ text | tojson }}'></div>
+        <div class="truncate text-p-sm"
+             :class="{{ state }}.failed ? 'text-[var(--ink-red-6)]' : 'text-[var(--ink-gray-5)]'"
+             x-text='{{ state }}.failed ? {{ _("Download failed. Try again.") | tojson }} : {{ description | tojson }}'>{{ description }}</div>
     </div>
 </button>
 {% endmacro %}

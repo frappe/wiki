@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { isRetryableError, makeDocKey, toPublished } from './utils.js';
+import { isRetryableError, makeDocKey, slugify, toPublished } from './utils.js';
 
 test('makeDocKey gives a key the server patterns accept', () => {
 	assert.match(makeDocKey(), /^[0-9a-f]{32}$/);
@@ -27,4 +27,14 @@ test('isRetryableError retries what may yet land and drops what the server refus
 	assert.equal(isRetryableError({ exc_type: 'ValidationError' }), false);
 	assert.equal(isRetryableError({ exc_type: 'PermissionError' }), false);
 	assert.equal(isRetryableError({ exc_type: 'PermissionError' }, true), true);
+});
+
+test('slugify keeps letters and marks from every script', () => {
+	assert.equal(slugify('مرحبا بالعالم'), 'مرحبا-بالعالم');
+	assert.equal(slugify('مُحَمَّد'), 'مُحَمَّد');
+	assert.equal(slugify('नमस्ते दुनिया'), 'नमस्ते-दुनिया');
+	assert.equal(slugify('Hello مرحبا'), 'hello-مرحبا');
+	assert.equal(slugify('Café déjà vu'), 'café-déjà-vu');
+	assert.equal(slugify('API v2.0 (beta)'), 'api-v20-beta');
+	assert.equal(slugify('  Foo__bar--baz  '), 'foo-bar-baz');
 });
