@@ -785,9 +785,7 @@ class WikiDocument(NestedSet):
 
 	def before_print(self, print_settings=None):
 		"""Render markdown content so the print format can drop it in as HTML."""
-		self.rendered_content_for_pdf = resolve_wiki_links(
-			render_markdown(self.content or ""), self.get_space_name()
-		)
+		self.rendered_content_for_pdf = render_content_for_pdf(self.content, self.get_space_name())
 
 	@frappe.whitelist()
 	def update_meta(
@@ -1040,6 +1038,10 @@ def get_rendered_content(doc_name: str, content: str) -> tuple[str, list]:
 	html, toc = render_markdown_with_toc(content or "")
 	frappe.cache().hset(WIKI_CONTENT_CACHE_KEY, doc_name, {"html": html, "toc": toc})
 	return html, toc
+
+
+def render_content_for_pdf(content: str | None, wiki_space: str | None) -> str:
+	return resolve_wiki_links(render_markdown(content or ""), wiki_space)
 
 
 def resolve_wiki_links(html: str, wiki_space: str | None) -> str:
