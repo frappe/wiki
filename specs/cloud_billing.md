@@ -1,7 +1,7 @@
 # Frappe Cloud Billing in Wiki Settings
 
 Date: 2026-12-11
-Status: **Planned**
+Status: **Implemented & verified** on wiki.localhost (Frappe develop) with Pilot's real Cloud Settings bundle and fixture billing data.
 
 ## Goal
 
@@ -52,3 +52,19 @@ CRM, LMS, Helpdesk and Builder.
 
 - Other Cloud panels (domains, backups, marketplace). Add when asked.
 - A trial card on mobile. Billing stays reachable from Settings there.
+
+## Progress
+
+- Phase 1 and 2 shipped together. `@frappe/cloud-sdk` is pinned to 0.7.1.
+- Opening Settings now always lands on the asked tab. Before, reopening it
+  kept the last clicked tab, so the card's button would not reach Billing.
+- Checked by hand with Pilot's real in-app bundle (built from `frappe/pilot`,
+  `admin/frontend/in-app-embed`) served through Playwright routes: the panel
+  renders inline in light and dark, the trial card shows each state, and Esc
+  in the country combobox of the billing details step closes the combobox
+  first and Settings on the second press. Without the `overlay-open` guard,
+  the first Esc closes Settings.
+- Pilot's simulator needs a Pilot-managed bench, so it was not used here.
+- Known gap, Pilot side: the inline panel pads its header 40px from the left,
+  while frappe-ui's `SettingsHeader` uses 4.4rem. The Billing title sits 30px
+  left of the other tabs' titles.
