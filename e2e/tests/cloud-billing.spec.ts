@@ -66,15 +66,14 @@ const activeTrial = (fields: Partial<Trial> = {}): Trial => ({
 
 /** Makes this a Frappe Cloud v2 site whose billing answers with `billing.trial`. */
 async function useCloudSite(page: Page, billing: { trial: Trial | null }) {
-	// Every app path, since a reload lands on the route the SPA redirected to.
-	await page.route(`${APP_BASE}{,/**}`, async (route) => {
-		const response = await route.fetch();
-		const html = (await response.text()).replace(
-			'window["cloud_settings"] = {"enabled": false};',
-			`window["cloud_settings"] = ${JSON.stringify(CONTEXT)};`,
-		);
-		await route.fulfill({ response, body: html });
-	});
+	// Not by rewriting the HTML: on a non-secure host such as CI's wiki.test, Chrome
+	// blocks a fulfilled document from loading the app's own assets.
+	await page.addInitScript((context) => {
+		Object.defineProperty(window, 'cloud_settings', {
+			get: () => context,
+			set: () => {},
+		});
+	}, CONTEXT);
 	await page.route(
 		`${PILOT}/embed/cloud-settings/esm/cloud-settings.js`,
 		(route) =>
