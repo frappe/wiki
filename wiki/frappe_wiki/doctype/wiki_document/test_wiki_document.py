@@ -35,7 +35,7 @@ from wiki.frappe_wiki.doctype.wiki_document.wiki_document import (
 	touch_space_last_edited,
 )
 from wiki.tests import WikiTestCase as IntegrationTestCase
-from wiki.tests.factory import WikiFixtureMixin, make_document, make_space
+from wiki.tests.factory import WikiFixtureMixin, make_document, make_space, make_user
 from wiki.wiki.markdown import render_markdown, render_markdown_with_toc
 
 # On IntegrationTestCase, the doctype test records and all
@@ -91,12 +91,7 @@ def make_wiki_user(role):
 	if not frappe.db.exists("Role", role):
 		frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 0}).insert()
 	email = f"{frappe.scrub(role).strip('_')}@example.com"
-	if not frappe.db.exists("User", email):
-		frappe.get_doc(
-			{"doctype": "User", "email": email, "first_name": "Meta", "send_welcome_email": 0}
-		).insert()
-	frappe.get_doc("User", email).add_roles("Wiki User", role)
-	return email
+	return make_user(email, "Wiki User", role, first_name="Meta").name
 
 
 class WikiDocumentTestBase(WikiFixtureMixin, IntegrationTestCase):

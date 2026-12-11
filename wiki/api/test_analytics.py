@@ -8,7 +8,7 @@ from wiki import analytics_store as store
 from wiki.api import analytics
 from wiki.api.analytics import get_view_tracking, set_view_tracking
 from wiki.tests import WikiTestCase as IntegrationTestCase
-from wiki.tests.factory import WikiFixtures, unique_route
+from wiki.tests.factory import WikiFixtures, make_user, unique_route
 
 READER_ROLE = "_Test Analytics Reader"
 WRITER_ROLE = "_Test Analytics Writer"
@@ -17,12 +17,7 @@ WRITER_ROLE = "_Test Analytics Writer"
 def _ensure_user(email: str, role: str) -> str:
 	if not frappe.db.exists("Role", role):
 		frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 0}).insert()
-	if not frappe.db.exists("User", email):
-		frappe.get_doc(
-			{"doctype": "User", "email": email, "first_name": "Analytics", "send_welcome_email": 0}
-		).insert()
-	frappe.get_doc("User", email).add_roles("Wiki User", role)
-	return email
+	return make_user(email, "Wiki User", role, first_name="Analytics").name
 
 
 def _page_views():
