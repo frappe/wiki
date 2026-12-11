@@ -50,8 +50,17 @@ def get_boot():
 			"meta_images_supported": cards_supported(),
 			"telemetry": default_properties(),
 			"user_info": get_user_info(),
+			"cloud_settings": get_cloud_settings(),
 		}
 	)
+
+
+def get_cloud_settings() -> dict:
+	try:
+		from frappe.integrations.frappe_providers.cloud_settings import get_boot_context
+	except ImportError:  # Cloud Settings shipped after Frappe v15
+		return {"enabled": False}
+	return get_boot_context()
 
 
 def get_asset_hashes() -> dict:
