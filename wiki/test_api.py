@@ -8,7 +8,7 @@ from io import BytesIO
 import frappe
 
 from wiki.tests import WikiTestCase as FrappeTestCase
-from wiki.tests.factory import WikiFixtureMixin
+from wiki.tests.factory import WikiFixtureMixin, make_user
 
 
 class TestReorderWikiDocumentsAPI(WikiFixtureMixin, FrappeTestCase):
@@ -1291,29 +1291,7 @@ def create_test_user(email: str, roles: list | None = None):
 	frappe.set_user("Administrator")
 
 	try:
-		if frappe.db.exists("User", email):
-			user = frappe.get_doc("User", email)
-			# Update roles if specified
-			if roles:
-				for role in roles:
-					if not user.has_role(role):
-						user.add_roles(role)
-			return user
-
-		user = frappe.new_doc("User")
-		user.email = email
-		user.first_name = "Test"
-		user.last_name = "User"
-		user.send_welcome_email = 0
-		user.insert()
-
-		# Add specified roles or default to Website Manager
-		if roles:
-			user.add_roles(*roles)
-		else:
-			user.add_roles("Website Manager")
-
-		return user
+		return make_user(email, *(roles or ["Website Manager"]))
 	finally:
 		# Restore original user
 		frappe.set_user(current_user)
