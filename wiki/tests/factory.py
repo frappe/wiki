@@ -29,6 +29,27 @@ def _insert(doc):
 	return doc
 
 
+def make_user(email: str, *roles: str, first_name: str = "Test"):
+	"""The User with this email, inserted if missing, holding at least ``roles``.
+
+	Looked up by email: Frappe develop names users randomly, not by email.
+	"""
+	name = frappe.db.get_value("User", {"email": email})
+	user = (
+		frappe.get_doc("User", name)
+		if name
+		else _insert(
+			frappe.get_doc(
+				{"doctype": "User", "email": email, "first_name": first_name, "send_welcome_email": 0}
+			)
+		)
+	)
+	missing = set(roles) - {row.role for row in user.roles}
+	if missing:
+		user.add_roles(*missing)
+	return user
+
+
 def make_space(pages: list[dict] | None = None, roles: list[tuple[str, str]] | None = None, **fields):
 	"""Create a Wiki Space, and optionally a tree of pages under it.
 

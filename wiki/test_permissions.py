@@ -22,7 +22,7 @@ from wiki.permissions import (
 	wiki_space_has_permission,
 )
 from wiki.tests import WikiTestCase as IntegrationTestCase
-from wiki.tests.factory import make_space
+from wiki.tests.factory import make_space, make_user
 
 
 def _set_contributions(space: str, allow: bool) -> None:
@@ -42,20 +42,7 @@ def _ensure_role(role_name: str) -> None:
 
 
 def _ensure_user(email: str, roles: list[str]) -> str:
-	if not frappe.db.exists("User", email):
-		user = frappe.new_doc("User")
-		user.email = email
-		user.first_name = "WSAC"
-		user.send_welcome_email = 0
-		user.insert(ignore_permissions=True)
-	else:
-		user = frappe.get_doc("User", email)
-
-	existing = {r.role for r in user.roles}
-	for role in roles:
-		if role not in existing:
-			user.add_roles(role)
-	return email
+	return make_user(email, *roles, first_name="WSAC").name
 
 
 def _make_space(test_case, name: str, roles: list[tuple[str, str]]) -> str:
