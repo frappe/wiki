@@ -85,10 +85,12 @@
 				</SidebarSection>
 			</div>
 		</ScrollArea>
+		<!-- Wiki Managers include every System Manager, the only users who get the card. -->
 		<div
 			v-if="userStore.isWikiManager"
-			class="flex flex-col gap-1 border-t border-outline-gray-2 p-2"
+			class="flex flex-col gap-2 border-t border-outline-gray-2 p-2"
 		>
+			<TrialCard />
 			<Button
 				class="w-full"
 				variant="subtle"
@@ -121,6 +123,7 @@ import {
 
 import NewSpaceDialog from '@/components/NewSpaceDialog.vue';
 import SpaceAvatar from '@/components/SpaceAvatar.vue';
+import TrialCard from '@/components/TrialCard.vue';
 import { useSessionStore } from '@/stores/session';
 import { useUserStore } from '@/stores/user';
 import { useStorage } from '@vueuse/core';

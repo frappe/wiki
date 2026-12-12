@@ -3,12 +3,16 @@
 
 import json
 import os
+import sys
 from io import BytesIO
+from unittest.mock import patch
 
 import frappe
 
 from wiki.tests import WikiTestCase as FrappeTestCase
 from wiki.tests.factory import WikiFixtureMixin
+
+CLOUD_SETTINGS = "frappe.integrations.frappe_providers.cloud_settings"
 
 
 class TestReorderWikiDocumentsAPI(WikiFixtureMixin, FrappeTestCase):
@@ -1145,6 +1149,26 @@ class TestAppBoot(FrappeTestCase):
 		self.use_request_language("ar")
 
 		self.assertEqual(get_boot()["lang"], "ar")
+
+	def test_the_boot_hides_cloud_settings_on_a_site_without_pilot(self):
+		from wiki.www.wiki_app import get_boot
+
+		with patch.dict(frappe.local.conf, {"pilot_endpoint": None, "pilot_auth_token": None}):
+			self.assertEqual(get_boot()["cloud_settings"], {"enabled": False})
+
+	def test_the_boot_passes_the_cloud_settings_context_through(self):
+		from wiki.www.wiki_app import get_boot
+
+		context = {"enabled": True, "site_name": frappe.local.site}
+		with patch(f"{CLOUD_SETTINGS}.get_boot_context", return_value=context):
+			self.assertEqual(get_boot()["cloud_settings"], context)
+
+	def test_the_boot_opens_on_a_frappe_without_cloud_settings(self):
+		from wiki.www.wiki_app import get_boot
+
+		# A None entry makes the import fail, as it does on Frappe v15.
+		with patch.dict(sys.modules, {CLOUD_SETTINGS: None}):
+			self.assertEqual(get_boot()["cloud_settings"], {"enabled": False})
 
 	def test_translations_follow_the_request_language(self):
 		from wiki.api import get_translations
