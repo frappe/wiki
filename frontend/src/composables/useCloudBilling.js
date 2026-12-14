@@ -47,6 +47,10 @@ export async function refreshBilling() {
 	}
 }
 
+export function expireBilling() {
+	if (cached.value) cached.value = { ...cached.value, fetchedAt: 0 };
+}
+
 let isLoaded = false;
 
 export function loadBillingOnce() {

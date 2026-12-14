@@ -122,6 +122,29 @@ test.describe('Frappe Cloud billing', () => {
 		).toHaveCount(0);
 	});
 
+	test('a plan chosen away from the wiki clears the trial card on return', async ({
+		page,
+	}) => {
+		const billing = { trial: activeTrial() };
+		await useCloudSite(page, billing);
+		await page.goto(APP_BASE);
+		await sidebar(page).getByRole('button', { name: 'Choose a plan' }).click();
+		await expect(page.getByText('Cloud billing for e2e.test')).toBeVisible();
+
+		// Frappe Cloud sends the browser to its progress page while the site moves plan,
+		// so the Billing tab never closes.
+		billing.trial = null;
+		await page.goto('/');
+		await page.goto(APP_BASE);
+
+		await expect(
+			sidebar(page).getByRole('button', { name: 'New Space' }),
+		).toBeVisible();
+		await expect(
+			sidebar(page).getByText('Your trial ends in 10 days'),
+		).toHaveCount(0);
+	});
+
 	test('Esc in a Cloud menu closes only that menu', async ({ page }) => {
 		await useCloudSite(page, { trial: activeTrial() });
 		await page.goto(APP_BASE);

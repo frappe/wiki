@@ -10,12 +10,19 @@ import { closeCloudSettings, openCloudSettings } from '@frappe/cloud-sdk';
 import { ErrorMessage } from 'frappe-ui';
 import { onMounted, onUnmounted, ref } from 'vue';
 
-import { cloudContext, refreshBilling } from '@/composables/useCloudBilling';
+import {
+	cloudContext,
+	expireBilling,
+	refreshBilling,
+} from '@/composables/useCloudBilling';
 
 const target = ref(null);
 const error = ref('');
 
 onMounted(async () => {
+	// Choosing a plan can send the browser to Frappe Cloud's progress page, and then
+	// onClose never runs. So the next page load reads the billing again.
+	expireBilling();
 	try {
 		await openCloudSettings({
 			context: cloudContext,
