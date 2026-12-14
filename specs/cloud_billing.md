@@ -28,7 +28,9 @@ CRM, LMS, Helpdesk and Builder.
 - The card reads `getBilling()` at most once per 6 hours (localStorage). A
   failed read is cached the same way, so a bench whose Pilot has no Central
   behind it does not retry on every page. Leaving the Billing tab reads again,
-  because choosing a plan ends the trial.
+  because choosing a plan ends the trial. Opening the tab also expires the
+  cache: a plan change can send the browser to Frappe Cloud's progress page,
+  and then the tab never closes.
 - Esc or an outside click inside a Cloud menu must close only that menu. The
   Cloud UI sets `overlay-open` on `<fc-cloud-settings>` while a menu is open, so
   Settings ignores a close request then.
@@ -64,7 +66,14 @@ CRM, LMS, Helpdesk and Builder.
   in the country combobox of the billing details step closes the combobox
   first and Settings on the second press. Without the `overlay-open` guard,
   the first Esc closes Settings.
-- Pilot's simulator needs a Pilot-managed bench, so it was not used here.
+- Checked end to end on a Pilot-managed bench (`pilot -b dev-bench`) with
+  Pilot's billing simulator (`scripts/cloud_settings_simulator.py`; the bench's
+  `common_config.toml` also needs `[central] enabled = true`): open, ended and
+  no trial, dark mode, scrolling, Esc in the country picker, and a trial
+  converted through the simulated checkout.
+- That run found a stale card: after the conversion, Frappe Cloud's progress
+  page returns to the site root, and the card kept the cached trial for up to
+  6 hours. Fixed by expiring the cache when the Billing tab opens.
 - Known gap, Pilot side: the inline panel pads its header 40px from the left,
   while frappe-ui's `SettingsHeader` uses 4.4rem. The Billing title sits 30px
   left of the other tabs' titles.
