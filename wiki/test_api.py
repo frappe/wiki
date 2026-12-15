@@ -3,12 +3,16 @@
 
 import json
 import os
+import sys
 from io import BytesIO
+from unittest.mock import patch
 
 import frappe
 
 from wiki.tests import WikiTestCase as FrappeTestCase
-from wiki.tests.factory import WikiFixtureMixin
+from wiki.tests.factory import WikiFixtureMixin, make_user
+
+CLOUD_SETTINGS = "frappe.integrations.frappe_providers.cloud_settings"
 
 
 class TestReorderWikiDocumentsAPI(WikiFixtureMixin, FrappeTestCase):
@@ -1146,6 +1150,26 @@ class TestAppBoot(FrappeTestCase):
 
 		self.assertEqual(get_boot()["lang"], "ar")
 
+	def test_the_boot_hides_cloud_settings_on_a_site_without_pilot(self):
+		from wiki.www.wiki_app import get_boot
+
+		with patch.dict(frappe.local.conf, {"pilot_endpoint": None, "pilot_auth_token": None}):
+			self.assertEqual(get_boot()["cloud_settings"], {"enabled": False})
+
+	def test_the_boot_passes_the_cloud_settings_context_through(self):
+		from wiki.www.wiki_app import get_boot
+
+		context = {"enabled": True, "site_name": frappe.local.site}
+		with patch(f"{CLOUD_SETTINGS}.get_boot_context", return_value=context):
+			self.assertEqual(get_boot()["cloud_settings"], context)
+
+	def test_the_boot_opens_on_a_frappe_without_cloud_settings(self):
+		from wiki.www.wiki_app import get_boot
+
+		# A None entry makes the import fail, as it does on Frappe v15.
+		with patch.dict(sys.modules, {CLOUD_SETTINGS: None}):
+			self.assertEqual(get_boot()["cloud_settings"], {"enabled": False})
+
 	def test_translations_follow_the_request_language(self):
 		from wiki.api import get_translations
 
@@ -1291,29 +1315,7 @@ def create_test_user(email: str, roles: list | None = None):
 	frappe.set_user("Administrator")
 
 	try:
-		if frappe.db.exists("User", email):
-			user = frappe.get_doc("User", email)
-			# Update roles if specified
-			if roles:
-				for role in roles:
-					if not user.has_role(role):
-						user.add_roles(role)
-			return user
-
-		user = frappe.new_doc("User")
-		user.email = email
-		user.first_name = "Test"
-		user.last_name = "User"
-		user.send_welcome_email = 0
-		user.insert()
-
-		# Add specified roles or default to Website Manager
-		if roles:
-			user.add_roles(*roles)
-		else:
-			user.add_roles("Website Manager")
-
-		return user
+		return make_user(email, *(roles or ["Website Manager"]))
 	finally:
 		# Restore original user
 		frappe.set_user(current_user)

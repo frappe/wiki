@@ -508,6 +508,11 @@
   version "0.0.0"
   uid ""
 
+"@frappe/cloud-sdk@0.7.1":
+  version "0.7.1"
+  resolved "https://registry.yarnpkg.com/@frappe/cloud-sdk/-/cloud-sdk-0.7.1.tgz#e1d055e3ec4ac72bd9e11696797686b1c7637bf9"
+  integrity sha512-71kCm8FQ8aG3s2gKg5vfn5bfnHt7GCsJS4NyL2WGARxKuDgkJk+J9To2hvghsA9EAMdj6/449nmdx8anxkttuA==
+
 "@iconify/types@^2.0.0":
   version "2.0.0"
   resolved "https://registry.npmjs.org/@iconify/types/-/types-2.0.0.tgz"

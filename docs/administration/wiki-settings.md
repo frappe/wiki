@@ -12,6 +12,8 @@ You can also press `Ctrl+K` (`Cmd+K` on a Mac), type `settings` and pick **Setti
 
 The **Wiki Settings** dialog has four tabs: **General**, **Feedback**, **Header & Robots** and **GitHub Sync**. A switch saves its change when you click it.
 
+On a site on Frappe Cloud, a System Manager also sees a **Billing** tab. See [Billing](#billing).
+
 <picture>
   <source srcset="../images/administration/wiki-settings-general-dark.webp" media="(prefers-color-scheme: dark)">
   <img src="../images/administration/wiki-settings-general-light.webp" alt="The General tab of the Wiki Settings dialog">
@@ -64,3 +66,9 @@ To keep one page out of search engines, use the page settings instead. See [Hide
 ## GitHub Sync
 
 This tab holds the GitHub App that GitHub Sync uses. See [Connect a repository](../github-sync/connect-a-repository.md).
+
+## Billing
+
+The **Billing** tab shows only on a site on Frappe Cloud, and only to a System Manager. It is under **Frappe Cloud** in the dialog. It shows your plan and your free trial. Use it to choose a plan and add your billing details and a payment method.
+
+During a free trial, a card at the bottom of the sidebar shows the days left. Click **Choose a plan** on the card to open the **Billing** tab. You can dismiss the card for one day. When the trial ends, the card shows the date when Frappe Cloud deletes the site, and you cannot dismiss it.
