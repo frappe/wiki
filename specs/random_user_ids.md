@@ -41,7 +41,14 @@ Constraints:
 
 ## Progress
 
-- [ ] Reproduce on Frappe develop (Playwright spec fails)
-- [ ] Fix (PR 1)
-- [ ] Full Python and Playwright suites green
-- [ ] E2E teardown fix (PR 2)
+- [x] Reproduce on Frappe develop (with frappe#47933): the Change Requests row showed the author as `8kkugu9mcm` and the reviewer avatar as "4". `e2e/tests/user-names.spec.ts` fails on the develop frontend.
+- [x] Fix (PR 1). The same spec passes. `TestUserCards` fails with the endpoint reverted and passes with it.
+- [x] Full suites on Frappe develop, MariaDB:
+  - Python: 742 tests pass. 11 errored only because the long local site name made Frappe's Connected App test record exceed 140 characters; they pass with a short `host_name`.
+  - Playwright: 372 pass. 8 failures were local only: 7 hit the dev server's own web restart (`ECONNREFUSED`) and pass on rerun, and 1 (`cloud-billing.spec.ts:192`) fails because Pilot writes `pilot_endpoint` into a local site, which makes Frappe treat it as a Frappe Cloud site.
+  - vitest 338 pass; biome, ruff and semgrep clean.
+- [x] E2E teardown fix (PR 2): the sweep took leaked e2e users from 32 enabled to 0.
+
+Notes:
+
+- A `list[str]` argument fails over GET: the query value reaches the type check as a string. `get_user_cards` takes POST, like `get_space_stats`.
