@@ -623,7 +623,7 @@ async function handleEdit() {
 	const doc = changeRequest.doc;
 	startingEdit.value = true;
 	try {
-		if (review.loading) await review.promise;
+		if (review.loading) await review.promise?.catch(() => null);
 		// The document resource holds only the reviewer's ID; the strip shows their name.
 		await spaceStore.editInReview({
 			...doc,

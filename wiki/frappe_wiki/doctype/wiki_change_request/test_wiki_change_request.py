@@ -13,6 +13,7 @@ from frappe.utils import add_days, now_datetime
 
 from wiki.api.wiki_space import _pending_revision_spaces
 from wiki.frappe_wiki.doctype.wiki_change_request.wiki_change_request import (
+	_assigned_users,
 	apply_cr_operations,
 	approve_change_request,
 	archive_change_request,
@@ -1262,11 +1263,13 @@ class TestWikiChangeRequest(FrappeTestCase):
 	def test_feed_names_the_owner_and_assignees(self):
 		space = create_test_wiki_space()
 		cr = self._cr_with_change(space, "Feed row")
+		owner = make_user("cr-feed-owner@example.com", "Wiki User", first_name="Ola")
+		frappe.db.set_value("Wiki Change Request", cr.name, "owner", owner.name)
 		assignee = self._assign(cr, "cr-feed-assignee@example.com", "Arun")
 
 		[row] = list_change_request_feed({"name": cr.name})
 
-		self.assertEqual((row.owner_name, row.assignees[0]["full_name"]), ("Administrator", "Arun"))
+		self.assertEqual((row.owner_name, row.assignees[0]["full_name"]), ("Ola", "Arun"))
 		self.assertEqual(row.assignees[0]["name"], assignee.name)
 		self.assertNotIn("_assign", row)
 
@@ -1279,6 +1282,12 @@ class TestWikiChangeRequest(FrappeTestCase):
 			self.assertEqual(list_change_request_feed({"name": cr.name}), [])
 		finally:
 			frappe.set_user("Administrator")
+
+	def test_assigned_users_skips_empty_values(self):
+		for raw in (None, "", "null", "[]", '[null, ""]'):
+			with self.subTest(raw=raw):
+				self.assertEqual(_assigned_users(raw), [])
+		self.assertEqual(_assigned_users('["a", ""]'), ["a"])
 
 	def test_feed_refuses_a_field_that_is_not_on_change_requests(self):
 		with self.assertRaises(frappe.DataError):

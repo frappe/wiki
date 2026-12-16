@@ -401,7 +401,11 @@ const deskUrl = computed(() => {
 const lastEditedBy = ref('');
 watch(
 	[() => props.docResource.doc?.name, () => props.docResource.doc?.modified_by],
-	async ([name], [previousName] = []) => {
+	async ([name], [previousName], onCleanup) => {
+		let superseded = false;
+		onCleanup(() => {
+			superseded = true;
+		});
 		if (name !== previousName) lastEditedBy.value = '';
 		if (!name) return;
 		const editor = await frappeRequest({
@@ -409,10 +413,8 @@ watch(
 			method: 'GET',
 			params: { name },
 		}).catch(() => null);
-		// The panel stays open across pages, so a late answer may be for another page.
-		if (editor && props.docResource.doc?.name === name) {
-			lastEditedBy.value = editor.full_name;
-		}
+		// A late answer may be for another page, or for an older edit of this one.
+		if (!superseded) lastEditedBy.value = editor?.full_name || '';
 	},
 	{ immediate: true },
 );
