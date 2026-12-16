@@ -52,19 +52,6 @@ def get_user_info() -> dict:
 	}
 
 
-MAX_USER_CARDS = 100
-
-
-@frappe.whitelist(methods=["POST"])
-def get_user_cards(users: list[str]) -> dict:
-	"""Name and image for each user ID, so the UI never shows a raw ID."""
-	from wiki.frappe_wiki.doctype.wiki_change_request.wiki_change_request import user_cards
-
-	if len(users) > MAX_USER_CARDS:
-		frappe.throw(frappe._("Ask for at most {0} users at a time.").format(MAX_USER_CARDS))
-	return user_cards(set(users))
-
-
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 def get_translations(lang: str | None = None):
 	if lang not in get_all_languages():

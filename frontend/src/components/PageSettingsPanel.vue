@@ -252,7 +252,6 @@
 </template>
 
 <script setup>
-import { useUserCards } from '@/composables/useUserCards';
 import { countWords, readingMinutes } from '@/lib/readingStats';
 import { useDraftWorkspaceStore } from '@/stores/draftWorkspace';
 import { useSpaceStore } from '@/stores/space';
@@ -263,6 +262,7 @@ import {
 	FormControl,
 	ScrollArea,
 	Switch,
+	createResource,
 	dayjsLocal,
 	toast,
 	useFileUpload,
@@ -398,9 +398,16 @@ const deskUrl = computed(() => {
 	return `/app/wiki-document/${encodeURIComponent(name)}`;
 });
 
-const lastEditor = computed(() => props.docResource.doc?.modified_by);
-const card = useUserCards(() => [lastEditor.value]);
-const lastEditedBy = computed(() => card(lastEditor.value).full_name);
+const lastEditor = createResource({
+	url: 'wiki.frappe_wiki.doctype.wiki_document.wiki_document.get_last_editor',
+	method: 'GET',
+});
+watch(
+	[() => props.docResource.doc?.name, () => props.docResource.doc?.modified_by],
+	([name]) => name && lastEditor.fetch({ name }),
+	{ immediate: true },
+);
+const lastEditedBy = computed(() => lastEditor.data?.full_name || '');
 
 // With no uploaded image the page still ships an og:image — the generated card
 // from wiki/api/og_image.py. Preview the real endpoint rather than a mock, so

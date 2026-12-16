@@ -188,7 +188,6 @@ import { computed, ref, watch } from 'vue';
 
 import { useChangeRequestActions } from '../composables/useChangeRequestActions';
 import { useMobile } from '../composables/useMobile';
-import { useUserCards } from '../composables/useUserCards';
 import {
 	CHANGE_REQUEST_TITLE_MAX_LENGTH,
 	useChangeRequestStore,
@@ -372,15 +371,12 @@ const changedLabel = computed(() => {
 
 // The only place the author sees why a CR bounced back; the status badge covers
 // the generic states, so those blurbs are dropped.
-const reviewer = computed(() => crStore.currentChangeRequest?.reviewed_by);
-const card = useUserCards(() => [reviewer.value]);
 const reviewFeedback = computed(() => {
 	const cr = crStore.currentChangeRequest;
 	const showsReviewComment = changeRequestStatus.value === 'Changes Requested';
 	if (showsReviewComment && cr?.review_comment) {
-		const reviewerName = card(cr.reviewed_by).full_name;
-		return reviewerName
-			? __('{0} — {1}', [cr.review_comment, reviewerName])
+		return cr.reviewed_by_name
+			? __('{0} — {1}', [cr.review_comment, cr.reviewed_by_name])
 			: cr.review_comment;
 	}
 	return '';

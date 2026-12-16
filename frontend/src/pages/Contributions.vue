@@ -114,28 +114,6 @@ const userStore = useUserStore();
 const isManager = computed(() => userStore.isWikiManager);
 const currentUser = computed(() => userStore.data?.name);
 
-// One field list for every tab: the panel renders a single feed row shape, and
-// grouping by space means each row also has to carry the identity fields the
-// group header draws its tile from. `wiki_space` (the link id) is needed both
-// for the row route into the space editor and as the group key --
-// `wiki_space.space_name` only yields the display name.
-const CHANGE_REQUEST_FIELDS = [
-	'name',
-	'title',
-	'status',
-	'owner',
-	'modified',
-	'_assign',
-	'archived_at',
-	'merged_at',
-	'wiki_space',
-	'wiki_space.space_name',
-	'wiki_space.space_icon',
-	'wiki_space.space_color',
-	'wiki_space.avatar',
-	'wiki_space.app_switcher_logo',
-];
-
 const reviewRowRoute = (row) => ({
 	name: 'SpaceChangeRequest',
 	params: { spaceId: row.wiki_space, changeRequestId: row.name },
@@ -244,7 +222,7 @@ function entryFor(key) {
 	if (!resources[key]) {
 		resources[key] = createListResource({
 			doctype: 'Wiki Change Request',
-			fields: CHANGE_REQUEST_FIELDS,
+			url: 'wiki.frappe_wiki.doctype.wiki_change_request.wiki_change_request.list_change_request_feed',
 			filters: def.filters(),
 			orderBy: 'modified desc',
 			pageLength: 25,

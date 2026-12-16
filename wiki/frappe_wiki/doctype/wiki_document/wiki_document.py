@@ -17,7 +17,7 @@ from frappe.website.website_components.metatags import MetaTags
 from werkzeug.wrappers import Response
 
 from wiki.telemetry import capture, reader_config
-from wiki.utils import fingerprint_js_url, see_latest_rows_after_lock_wait
+from wiki.utils import fingerprint_js_url, see_latest_rows_after_lock_wait, user_cards
 from wiki.wiki.markdown import render_markdown, render_markdown_with_toc
 
 WIKI_DOCUMENT_PRINT_FORMAT = "Standard Wiki Document"
@@ -1227,6 +1227,14 @@ def get_page_html(name: str) -> dict:
 		"modified": doc.modified,
 		"modified_by": doc.modified_by,
 	}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_last_editor(name: str) -> dict:
+	"""Name and image of whoever last changed the page."""
+	doc = frappe.get_cached_doc("Wiki Document", name)
+	doc.check_permission("read")
+	return user_cards({doc.modified_by})[doc.modified_by]
 
 
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method

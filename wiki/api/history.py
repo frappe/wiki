@@ -17,10 +17,10 @@ from frappe.utils import cint
 from wiki.frappe_wiki.doctype.wiki_change_request.wiki_change_request import (
 	_diff_revision_items,
 	rendered_changes,
-	user_cards,
 )
 from wiki.frappe_wiki.doctype.wiki_revision.wiki_revision import get_revision_item_map
 from wiki.permissions import can_read_space
+from wiki.utils import user_cards
 
 PAGE_FIELDS = ("title", "route", "content_blob", "is_published", "is_deleted")
 

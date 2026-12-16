@@ -77,9 +77,9 @@
 						{{ __('opened {0}', [dayjsLocal(changeRequest.doc.creation).fromNow()]) }}
 						<template v-if="pages.length">· {{ pageCount }}</template>
 					</span>
-					<template v-if="assignees">
+					<template v-if="assignees.length">
 						<span>&middot;</span>
-						<AssigneeAvatars :assign="assignees" />
+						<AssigneeAvatars :assignees="assignees" />
 					</template>
 				</div>
 				<p
@@ -358,7 +358,7 @@
 		<AssignDialog
 			v-model="showAssignDialog"
 			:change-request-id="props.changeRequestId"
-			@assigned="assigneesResource.reload()"
+			@assigned="review.reload()"
 		/>
 	</div>
 </template>
@@ -463,18 +463,7 @@ const pageCount = computed(() =>
 		: __('{0} pages', [pages.value.length]),
 );
 
-// `_assign` is a native column that `frappe.client.get` (the document resource)
-// strips out, so it is fetched separately to surface the current assignees.
-const assigneesResource = createResource({
-	url: 'frappe.client.get_value',
-	params: {
-		doctype: 'Wiki Change Request',
-		filters: { name: props.changeRequestId },
-		fieldname: '_assign',
-	},
-	auto: true,
-});
-const assignees = computed(() => assigneesResource.data?._assign || '');
+const assignees = computed(() => review.data?.assignees ?? []);
 
 const mergeResource = createResource({
 	url: 'wiki.frappe_wiki.doctype.wiki_change_request.wiki_change_request.merge_change_request',
@@ -634,7 +623,11 @@ async function handleEdit() {
 	const doc = changeRequest.doc;
 	startingEdit.value = true;
 	try {
-		await spaceStore.editInReview(doc);
+		// The document resource holds only the reviewer's ID; the strip shows their name.
+		await spaceStore.editInReview({
+			...doc,
+			reviewed_by_name: review.data?.reviewer?.full_name,
+		});
 		const page = pages.value.find(
 			(change) =>
 				change.change_type !== 'deleted' &&

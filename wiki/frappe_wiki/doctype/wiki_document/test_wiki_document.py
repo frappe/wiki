@@ -27,6 +27,7 @@ from wiki.frappe_wiki.doctype.wiki_document.wiki_document import (
 	clear_wiki_tree_cache,
 	download_pdf,
 	get_landing_redirect_for_route,
+	get_last_editor,
 	get_page_html,
 	get_public_wiki_tree,
 	get_rendered_content,
@@ -1028,6 +1029,36 @@ class TestGetPageHtml(WikiDocumentTestBase):
 		frappe.set_user(outsider)
 		with self.assertRaises(frappe.PermissionError):
 			get_page_html(doc.name)
+
+
+class TestGetLastEditor(WikiDocumentTestBase):
+	def test_names_the_last_editor(self):
+		space = create_test_wiki_space(
+			self, "Editor Space", f"last-editor-{frappe.generate_hash(length=6)}", None
+		)
+		doc = create_test_wiki_document(self, "Edited Page", parent=space.root_group)
+		editor = make_user("last-editor@example.com", "Wiki User", first_name="Edna")
+		frappe.db.set_value("Wiki Document", doc.name, "modified_by", editor.name, update_modified=False)
+		frappe.clear_document_cache("Wiki Document", doc.name)
+
+		self.assertEqual(get_last_editor(doc.name)["full_name"], "Edna")
+
+	def test_outsider_is_refused(self):
+		make_wiki_user("_Test Last Editor Other")
+		outsider = make_wiki_user("_Test Last Editor Outsider")
+		space = create_test_wiki_space(
+			self,
+			"Closed Editor Space",
+			f"closed-editor-{frappe.generate_hash(length=6)}",
+			None,
+			roles=[("_Test Last Editor Other", "Read")],
+		)
+		doc = create_test_wiki_document(self, "Closed Edited Page", parent=space.root_group)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		frappe.set_user(outsider)
+		with self.assertRaises(frappe.PermissionError):
+			get_last_editor(doc.name)
 
 
 class TestGetWebContextBreadcrumbs(WikiDocumentTestBase):

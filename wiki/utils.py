@@ -196,3 +196,24 @@ def see_latest_rows_after_lock_wait() -> None:
 		return
 	if frappe.db.sql("show variables like 'innodb_snapshot_isolation'"):
 		frappe.db.sql("set session innodb_snapshot_isolation = off")
+
+
+def user_cards(users: set[str]) -> dict[str, dict[str, str | None]]:
+	"""Name and image for each user, falling back to the user ID for one that is gone."""
+	if not users:
+		return {}
+	found = {
+		user.name: user
+		for user in frappe.get_all(
+			"User",
+			filters={"name": ("in", list(users))},
+			fields=["name", "full_name", "user_image"],
+		)
+	}
+	return {
+		user: {
+			"full_name": (found.get(user) or {}).get("full_name") or user,
+			"image": (found.get(user) or {}).get("user_image"),
+		}
+		for user in users
+	}

@@ -112,7 +112,7 @@
 								{{ row.title }}
 							</div>
 							<div class="mt-1.5 truncate text-sm text-ink-gray-5">
-								{{ card(row.owner).full_name }}
+								{{ row.owner_name }}
 							</div>
 						</div>
 
@@ -129,7 +129,7 @@
 							v-else-if="col.key === 'assign'"
 							class="flex min-w-0 items-center gap-2"
 						>
-							<AssigneeAvatars v-if="row._assign" :assign="row._assign" />
+							<AssigneeAvatars :assignees="row.assignees" />
 							<!-- Rows are router-links (an <a>); .stop halts JS bubbling but
 							     the browser still follows the anchor href, so .prevent is
 							     required to keep the Assign click from navigating to the CR. -->
@@ -169,8 +169,6 @@
 <script setup>
 import AssigneeAvatars from '@/components/AssigneeAvatars.vue';
 import SpaceAvatar from '@/components/SpaceAvatar.vue';
-import { useUserCards } from '@/composables/useUserCards';
-import { assignedUsers } from '@/lib/assignedUsers';
 import { statusTheme } from '@/lib/changeRequestStatus';
 import { Badge, Button, Skeleton, dayjsLocal } from 'frappe-ui';
 import {
@@ -194,11 +192,6 @@ const props = defineProps({
 const emit = defineEmits(['assign']);
 
 const rows = computed(() => props.resource.data || []);
-
-// One request for the whole page; the avatars below then find their users cached.
-const card = useUserCards(() =>
-	rows.value.flatMap((row) => [row.owner, ...assignedUsers(row._assign)]),
-);
 
 const SKELETON_ROWS = 6;
 
