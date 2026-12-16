@@ -51,7 +51,7 @@ test.describe('Change requests in the space', () => {
 		const stamp = Date.now().toString(36);
 		const email = `e2e-cr-reader-${stamp}@example.com`;
 		const password = `Reader-${stamp}!`;
-		await createDoc(request, 'User', {
+		const reader = await createDoc<{ name: string }>(request, 'User', {
 			email,
 			first_name: 'E2E Reader',
 			new_password: password,
@@ -98,7 +98,7 @@ test.describe('Change requests in the space', () => {
 			).toBeVisible();
 		} finally {
 			await context.close();
-			await deleteDoc(request, 'User', email).catch(() => {});
+			await deleteDoc(request, 'User', reader.name).catch(() => {});
 		}
 	});
 
