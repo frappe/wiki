@@ -4197,3 +4197,24 @@ def oklch_to_hex(value: str) -> str:
 		return f"{round(srgb * 255):02x}"
 
 	return "#" + "".join(encode(channel) for channel in linear)
+
+
+class TestExpandedGroups(unittest.TestCase):
+	TREE: typing.ClassVar[list] = [
+		{"name": "servers", "is_group": 1, "children": [{"name": "nested", "is_group": 1, "children": []}]},
+		{"name": "home", "is_group": 0},
+	]
+
+	def get_groups(self, config):
+		from wiki.frappe_wiki.doctype.wiki_document.wiki_document import get_expanded_groups
+
+		return get_expanded_groups(
+			SimpleNamespace(wiki_config=json.dumps(config) if config else ""), self.TREE
+		)
+
+	def test_expand_sidebar_opens_every_group(self):
+		self.assertEqual(self.get_groups({"expand_sidebar": True, "sidebar": []}), {"servers", "nested"})
+
+	def test_groups_stay_closed_without_the_key(self):
+		self.assertEqual(self.get_groups({"sidebar": []}), set())
+		self.assertEqual(self.get_groups(None), set())
