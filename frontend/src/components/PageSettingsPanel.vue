@@ -262,8 +262,8 @@ import {
 	FormControl,
 	ScrollArea,
 	Switch,
-	createResource,
 	dayjsLocal,
+	frappeRequest,
 	toast,
 	useFileUpload,
 } from 'frappe-ui';
@@ -398,16 +398,24 @@ const deskUrl = computed(() => {
 	return `/app/wiki-document/${encodeURIComponent(name)}`;
 });
 
-const lastEditor = createResource({
-	url: 'wiki.frappe_wiki.doctype.wiki_document.wiki_document.get_last_editor',
-	method: 'GET',
-});
+const lastEditedBy = ref('');
 watch(
 	[() => props.docResource.doc?.name, () => props.docResource.doc?.modified_by],
-	([name]) => name && lastEditor.fetch({ name }),
+	async ([name], [previousName] = []) => {
+		if (name !== previousName) lastEditedBy.value = '';
+		if (!name) return;
+		const editor = await frappeRequest({
+			url: 'wiki.frappe_wiki.doctype.wiki_document.wiki_document.get_last_editor',
+			method: 'GET',
+			params: { name },
+		}).catch(() => null);
+		// The panel stays open across pages, so a late answer may be for another page.
+		if (editor && props.docResource.doc?.name === name) {
+			lastEditedBy.value = editor.full_name;
+		}
+	},
 	{ immediate: true },
 );
-const lastEditedBy = computed(() => lastEditor.data?.full_name || '');
 
 // With no uploaded image the page still ships an og:image — the generated card
 // from wiki/api/og_image.py. Preview the real endpoint rather than a mock, so

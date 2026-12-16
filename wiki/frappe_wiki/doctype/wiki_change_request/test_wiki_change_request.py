@@ -1280,6 +1280,10 @@ class TestWikiChangeRequest(FrappeTestCase):
 		finally:
 			frappe.set_user("Administrator")
 
+	def test_feed_refuses_a_field_that_is_not_on_change_requests(self):
+		with self.assertRaises(frappe.DataError):
+			list_change_request_feed({"no_such_field": 1})
+
 	def _assign(self, cr, email, first_name):
 		from frappe.desk.form.assign_to import add
 

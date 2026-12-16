@@ -760,21 +760,30 @@ def list_change_request_feed(
 	filters: dict[str, Any] | None = None, start: int = 0, limit: int = 25
 ) -> list[dict[str, Any]]:
 	"""One page of the Change Requests page's list, with the owner's and assignees' names and images."""
-	rows = frappe.get_list(
-		"Wiki Change Request",
+	from frappe.desk.reportview import validate_args
+
+	args = frappe._dict(
+		doctype="Wiki Change Request",
+		fields=list(_FEED_FIELDS),
 		filters=filters,
-		fields=_FEED_FIELDS,
 		order_by="modified desc",
-		start=start,
-		page_length=limit,
+		start=cint(start),
+		page_length=cint(limit),
 	)
-	assigned = {row.name: frappe.parse_json(row.pop("_assign") or "[]") for row in rows}
+	# The checks frappe.client.get_list runs on client filters.
+	validate_args(args)
+	rows = frappe.get_list(**args)
+	assigned = {row.name: _assigned_users(row.pop("_assign")) for row in rows}
 	users = user_cards({row.owner for row in rows}.union(*assigned.values()))
 	for row in rows:
 		row.owner_name = users[row.owner]["full_name"]
 		row.owner_image = users[row.owner]["image"]
 		row.assignees = [{"name": user, **users[user]} for user in assigned[row.name]]
 	return rows
+
+
+def _assigned_users(assign: str | None) -> list[str]:
+	return [user for user in frappe.parse_json(assign or "[]") or [] if user]
 
 
 @frappe.whitelist()
@@ -1492,7 +1501,7 @@ def get_change_request_review(name: str) -> dict[str, Any]:
 	cr = frappe.get_doc("Wiki Change Request", name)
 	cr.check_permission("read")
 	pages = rendered_changes(*_diff_sides(cr), cr.wiki_space)
-	assigned = frappe.parse_json(cr.get("_assign") or "[]")
+	assigned = _assigned_users(cr.get("_assign"))
 	users = user_cards({user for user in (cr.owner, cr.reviewed_by, *assigned) if user})
 	return {
 		"author": users[cr.owner],
