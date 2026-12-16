@@ -37,7 +37,7 @@ teardown('sweep leftover e2e spaces', async ({ request }) => {
 teardown('sweep e2e users', async ({ request }) => {
 	const users = await getList<{ name: string }>(request, 'User', {
 		fields: ['name'],
-		filters: { name: ['like', 'e2e-%@example.com'], enabled: 1 },
+		filters: { email: ['like', 'e2e-%@example.com'], enabled: 1 },
 		limit: 0,
 	}).catch(() => []);
 
