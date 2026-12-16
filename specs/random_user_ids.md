@@ -24,7 +24,7 @@ The E2E teardown also found throwaway users by `name like 'e2e-%@example.com'`, 
 
 The server puts names in the responses it already sends, as history and review already do with `user_cards` (now in `wiki/utils.py`). Names only reach people who can read the record, and there is no general user lookup.
 
-- Change Requests page: its list resource calls `list_change_request_feed`, a `frappe.get_list` with the same filters that adds `owner_name`, `owner_image` and `assignees` (`[{name, full_name, image}]`).
+- Change Requests page: its list resource calls `list_change_request_feed`, a `frappe.get_list` with the same filters, checked as `frappe.client.get_list` checks them, that adds `owner_name`, `owner_image` and `assignees` (`[{name, full_name, image}]`).
 - Review page: `get_change_request_review` adds `assignees`, so the page drops its separate `_assign` fetch.
 - Space strip: change request dicts (`get_change_request`, `get_editable_change_request`, `get_or_create_draft_change_request`) carry `reviewed_by_name`. "Edit change request" on the review page passes it along with the document.
 - Page settings: `get_last_editor(name)` returns the last editor's card, after a read check on the page.
@@ -53,3 +53,4 @@ Constraints:
 - [x] Review by Codex and Gemini. Both flagged the open lookup endpoint and recommended names in the responses. Gemini also found >100 IDs breaking the list, and `space-change-requests.spec.ts` deleting its user by email.
 - [x] Rework: names in the responses, as above. Each new Python test fails with its name field reverted. Both Playwright tests fail on the develop frontend and pass with the fix. 89 Playwright tests on the touched screens pass. vitest 338, biome and ruff clean. Semgrep's two hits are on lines this change does not touch.
 - [x] `space-change-requests.spec.ts` deletes its reader by ID.
+- [x] Second review. Codex found nothing serious. Gemini found that the feed skipped the filter check `frappe.client.get_list` runs (`validate_args`), a stale "Edited by" name when page settings stays open across pages, a missing reviewer name when "Edit change request" is clicked before the review loads, and `_assign` values that could crash the parse. All fixed. Its `Name (null)` finding does not apply: Frappe requires a user's email.
