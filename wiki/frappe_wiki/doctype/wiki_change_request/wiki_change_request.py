@@ -759,7 +759,7 @@ _FEED_FIELDS = [
 def list_change_request_feed(
 	filters: dict[str, Any] | None = None, start: int = 0, limit: int = 25
 ) -> list[dict[str, Any]]:
-	"""One page of the Change Requests page's list, with the owner's and assignees' names and images."""
+	"""One page of the Change Requests page's list, with the owner's name and the assignees."""
 	from frappe.desk.reportview import validate_args
 
 	args = frappe._dict(
@@ -777,13 +777,16 @@ def list_change_request_feed(
 	users = user_cards({row.owner for row in rows}.union(*assigned.values()))
 	for row in rows:
 		row.owner_name = users[row.owner]["full_name"]
-		row.owner_image = users[row.owner]["image"]
 		row.assignees = [{"name": user, **users[user]} for user in assigned[row.name]]
 	return rows
 
 
 def _assigned_users(assign: str | None) -> list[str]:
-	return [user for user in frappe.parse_json(assign or "[]") or [] if user]
+	try:
+		users = frappe.parse_json(assign or "[]")
+	except ValueError:
+		return []
+	return [user for user in users if user and isinstance(user, str)] if isinstance(users, list) else []
 
 
 @frappe.whitelist()

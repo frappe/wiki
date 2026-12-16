@@ -365,6 +365,7 @@ class WikiSpace(Document):
 			.set(WikiDocument.modified_by, frappe.session.user)
 			.where(WikiDocument.name.isin(doc_names))
 		).run()
+		frappe.clear_document_cache("Wiki Document")
 
 		return len(doc_names)
 

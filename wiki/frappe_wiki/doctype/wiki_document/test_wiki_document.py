@@ -3098,6 +3098,17 @@ class TestSpaceRouteRename(WikiDocumentTestBase):
 			},
 		)
 
+	def test_update_routes_refreshes_cached_pages(self):
+		old_route = f"ur-{frappe.generate_hash(length=6)}"
+		space = create_test_wiki_space(self, f"Space {old_route}", old_route, None)
+		page = create_test_wiki_document(self, "Page", parent=space.root_group, slug="page")
+		frappe.get_cached_doc("Wiki Document", page.name)
+
+		space.reload()
+		space.update_routes(f"{old_route}-renamed")
+
+		self.assertEqual(frappe.get_cached_doc("Wiki Document", page.name).route, f"{old_route}-renamed/page")
+
 
 class TestSpaceUrlFirstPage(WikiDocumentTestBase):
 	"""The space URL must land on the first page in sidebar order (sort_order),

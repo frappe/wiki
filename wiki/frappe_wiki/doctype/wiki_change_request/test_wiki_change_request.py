@@ -1273,6 +1273,20 @@ class TestWikiChangeRequest(FrappeTestCase):
 		self.assertEqual(row.assignees[0]["name"], assignee.name)
 		self.assertNotIn("_assign", row)
 
+	def test_feed_pages_newest_first(self):
+		space = create_test_wiki_space()
+		older = self._cr_with_change(space, "Older")
+		newer = self._cr_with_change(space, "Newer")
+		frappe.db.set_value(
+			"Wiki Change Request", older.name, "modified", add_days(now_datetime(), -1), update_modified=False
+		)
+		filters = {"wiki_space": space.name}
+
+		first = list_change_request_feed(filters, start=0, limit=1)
+		second = list_change_request_feed(filters, start=1, limit=1)
+
+		self.assertEqual([row.name for row in first + second], [newer.name, older.name])
+
 	def test_feed_hides_change_requests_an_outsider_cannot_read(self):
 		space = make_space(roles=[("Wiki Manager", "Read")])
 		cr = self._cr_with_change(space, "Private feed row")
@@ -1284,7 +1298,7 @@ class TestWikiChangeRequest(FrappeTestCase):
 			frappe.set_user("Administrator")
 
 	def test_assigned_users_skips_empty_values(self):
-		for raw in (None, "", "null", "[]", '[null, ""]'):
+		for raw in (None, "", "null", "[]", '[null, ""]', "123", "not json"):
 			with self.subTest(raw=raw):
 				self.assertEqual(_assigned_users(raw), [])
 		self.assertEqual(_assigned_users('["a", ""]'), ["a"])
