@@ -1196,6 +1196,38 @@ class TestAppBoot(FrappeTestCase):
 		self.addCleanup(setattr, frappe.local, "lang", previous)
 
 
+class TestUserCards(FrappeTestCase):
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def test_a_card_names_the_user_by_their_full_name(self):
+		from wiki.api import get_user_cards
+
+		user = make_user("user-card@example.com", "Wiki User", first_name="Card")
+
+		cards = get_user_cards([user.name])
+
+		self.assertEqual(cards[user.name]["full_name"], "Card")
+
+	def test_a_gone_user_falls_back_to_the_id(self):
+		from wiki.api import get_user_cards
+
+		self.assertEqual(get_user_cards(["gone-user"])["gone-user"]["full_name"], "gone-user")
+
+	def test_guests_cannot_read_cards(self):
+		from wiki.api import get_user_cards
+
+		frappe.set_user("Guest")
+		self.assertRaises(frappe.PermissionError, frappe.is_whitelisted, get_user_cards)
+
+	def test_too_many_users_at_once_is_refused(self):
+		from wiki.api import MAX_USER_CARDS, get_user_cards
+
+		self.assertRaises(
+			frappe.ValidationError, get_user_cards, [f"u{i}" for i in range(MAX_USER_CARDS + 1)]
+		)
+
+
 class TestSpaceStats(WikiFixtureMixin, FrappeTestCase):
 	"""Tests for get_space_stats, which backs the All Spaces directory columns."""
 

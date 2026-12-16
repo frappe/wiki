@@ -252,6 +252,7 @@
 </template>
 
 <script setup>
+import { useUserCards } from '@/composables/useUserCards';
 import { countWords, readingMinutes } from '@/lib/readingStats';
 import { useDraftWorkspaceStore } from '@/stores/draftWorkspace';
 import { useSpaceStore } from '@/stores/space';
@@ -397,7 +398,9 @@ const deskUrl = computed(() => {
 	return `/app/wiki-document/${encodeURIComponent(name)}`;
 });
 
-const lastEditedBy = computed(() => props.docResource.doc?.modified_by || '');
+const lastEditor = computed(() => props.docResource.doc?.modified_by);
+const card = useUserCards(() => [lastEditor.value]);
+const lastEditedBy = computed(() => card(lastEditor.value).full_name);
 
 // With no uploaded image the page still ships an og:image — the generated card
 // from wiki/api/og_image.py. Preview the real endpoint rather than a mock, so

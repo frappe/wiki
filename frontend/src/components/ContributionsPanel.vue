@@ -112,7 +112,7 @@
 								{{ row.title }}
 							</div>
 							<div class="mt-1.5 truncate text-sm text-ink-gray-5">
-								{{ row.owner }}
+								{{ card(row.owner).full_name }}
 							</div>
 						</div>
 
@@ -169,6 +169,8 @@
 <script setup>
 import AssigneeAvatars from '@/components/AssigneeAvatars.vue';
 import SpaceAvatar from '@/components/SpaceAvatar.vue';
+import { useUserCards } from '@/composables/useUserCards';
+import { assignedUsers } from '@/lib/assignedUsers';
 import { statusTheme } from '@/lib/changeRequestStatus';
 import { Badge, Button, Skeleton, dayjsLocal } from 'frappe-ui';
 import {
@@ -192,6 +194,11 @@ const props = defineProps({
 const emit = defineEmits(['assign']);
 
 const rows = computed(() => props.resource.data || []);
+
+// One request for the whole page; the avatars below then find their users cached.
+const card = useUserCards(() =>
+	rows.value.flatMap((row) => [row.owner, ...assignedUsers(row._assign)]),
+);
 
 const SKELETON_ROWS = 6;
 

@@ -456,9 +456,7 @@ const review = createResource({
 	auto: true,
 });
 const pages = computed(() => review.data?.pages ?? []);
-const authorName = computed(
-	() => review.data?.author.full_name || changeRequest.doc?.owner,
-);
+const authorName = computed(() => review.data?.author.full_name);
 const pageCount = computed(() =>
 	pages.value.length === 1
 		? __('1 page')

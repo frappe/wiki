@@ -5,14 +5,25 @@
 		:class="users.length > 1 ? 'flex-row-reverse' : ''"
 		data-testid="assignee-avatars"
 	>
-		<Tooltip v-if="users.length === 1" :text="users[0]">
-			<Avatar shape="circle" :label="users[0]" :size="size" />
+		<Tooltip v-if="users.length === 1" :text="card(users[0]).full_name">
+			<Avatar
+				shape="circle"
+				:image="card(users[0]).image"
+				:label="card(users[0]).full_name"
+				:size="size"
+			/>
 		</Tooltip>
-		<Tooltip v-else v-for="user in reversedUsers" :key="user" :text="user">
+		<Tooltip
+			v-else
+			v-for="user in reversedUsers"
+			:key="user"
+			:text="card(user).full_name"
+		>
 			<Avatar
 				class="-me-1.5 transform ring-2 ring-outline-base transition hover:z-10 hover:scale-110"
 				shape="circle"
-				:label="user"
+				:image="card(user).image"
+				:label="card(user).full_name"
 				:size="size"
 			/>
 		</Tooltip>
@@ -20,6 +31,8 @@
 </template>
 
 <script setup>
+import { useUserCards } from '@/composables/useUserCards';
+import { assignedUsers } from '@/lib/assignedUsers';
 import { Avatar, Tooltip } from 'frappe-ui';
 import { computed } from 'vue';
 
@@ -29,18 +42,10 @@ const props = defineProps({
 	size: { type: String, default: 'sm' },
 });
 
-const users = computed(() => {
-	if (Array.isArray(props.assign)) return props.assign;
-	if (!props.assign) return [];
-	try {
-		const parsed = JSON.parse(props.assign);
-		return Array.isArray(parsed) ? parsed : [];
-	} catch {
-		return [];
-	}
-});
+const users = computed(() => assignedUsers(props.assign));
 
 // Reversed + flex-row-reverse keeps the first assignee on top while preserving
 // left-to-right reading order (mirrors Frappe CRM's MultipleAvatar).
 const reversedUsers = computed(() => [...users.value].reverse());
+const card = useUserCards(users);
 </script>
