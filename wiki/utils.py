@@ -83,6 +83,8 @@ def fingerprint_js_url() -> str:
 
 
 def check_app_permission():
+	if frappe.get_cached_value("User", frappe.session.user, "user_type") == "Website User":
+		return False
 	return bool(frappe.has_permission("Wiki Space", "read"))
 
 

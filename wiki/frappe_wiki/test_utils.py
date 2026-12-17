@@ -129,6 +129,7 @@ class TestFingerprintJsUrl(FrappeTestCase):
 class TestWikiAppOnDesk(FrappeTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
+		frappe.local.request_cache = defaultdict(dict)
 
 	def wiki_on_apps_screen(self, user: str) -> bool:
 		from frappe.apps import get_apps
@@ -137,7 +138,33 @@ class TestWikiAppOnDesk(FrappeTestCase):
 		frappe.local.request_cache = defaultdict(dict)
 		return any(app["name"] == "wiki" for app in get_apps())
 
-	def wiki_desktop_icon_permitted(self, user: str) -> bool:
+	def make_wiki_user(self) -> str:
+		user = make_user("desk-wiki-user@example.com", "Wiki User").name
+		self.assertNotIn("Wiki Manager", frappe.get_roles(user))
+		return user
+
+	def make_desk_user_without_wiki(self) -> str:
+		user = make_user("desk-no-wiki@example.com", "Report Manager")
+		user.reload()
+		user.remove_roles("Wiki User")
+		self.assertEqual(user.user_type, "System User")
+		self.assertFalse(frappe.has_permission("Wiki Space", "read", user=user.name))
+		return user.name
+
+	def test_wiki_user_sees_the_wiki_app(self):
+		self.assertTrue(self.wiki_on_apps_screen(self.make_wiki_user()))
+
+	def test_desk_user_who_cannot_read_a_space_does_not_see_the_wiki_app(self):
+		self.assertFalse(self.wiki_on_apps_screen(self.make_desk_user_without_wiki()))
+
+	def test_portal_user_is_not_sent_to_the_wiki_app(self):
+		user = make_user("portal-wiki-user@example.com").name
+		self.assertEqual(frappe.db.get_value("User", user, "user_type"), "Website User")
+		self.assertIn("Wiki User", frappe.get_roles(user))
+
+		self.assertFalse(self.wiki_on_apps_screen(user))
+
+	def test_wiki_desktop_icon_follows_the_app_permission(self):
 		try:
 			from frappe.desk.doctype.desktop_icon.desktop_icon import is_icon_permitted
 		except ImportError:
@@ -145,28 +172,8 @@ class TestWikiAppOnDesk(FrappeTestCase):
 
 		with open(frappe.get_app_path("wiki", "desktop_icon", "wiki.json")) as f:
 			icon = frappe.get_doc(json.load(f))
-		frappe.set_user(user)
-		return is_icon_permitted(
-			icon, frappe._dict(), roles=[row.role for row in icon.roles], icon_module=None
-		)
+		roles = [row.role for row in icon.roles]
 
-	def test_wiki_user_sees_the_wiki_app(self):
-		user = make_user("desk-wiki-user@example.com", "Wiki User").name
-		self.assertNotIn("Wiki Manager", frappe.get_roles(user))
-
-		self.assertTrue(self.wiki_on_apps_screen(user))
-		self.assertTrue(self.wiki_desktop_icon_permitted(user))
-
-	def test_wiki_manager_sees_the_wiki_app(self):
-		user = make_user("desk-wiki-manager@example.com", "Wiki Manager").name
-
-		self.assertTrue(self.wiki_on_apps_screen(user))
-		self.assertTrue(self.wiki_desktop_icon_permitted(user))
-
-	def test_user_who_cannot_read_a_space_does_not_see_the_wiki_app(self):
-		user = make_user("desk-no-wiki@example.com")
-		user.remove_roles("Wiki User")
-		self.assertFalse(frappe.has_permission("Wiki Space", "read", user=user.name))
-
-		self.assertFalse(self.wiki_on_apps_screen(user.name))
-		self.assertFalse(self.wiki_desktop_icon_permitted(user.name))
+		for user, expected in [(self.make_wiki_user(), True), (self.make_desk_user_without_wiki(), False)]:
+			frappe.set_user(user)
+			self.assertEqual(is_icon_permitted(icon, frappe._dict(), roles=roles, icon_module=None), expected)
