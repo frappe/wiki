@@ -21,6 +21,11 @@ test('a right-to-left page marks untranslated English as left to right', () => {
 	assert.equal(translate('{0} pages', ['12']), `${LRM}12 pages${LRM}`);
 });
 
+test('a template with no English words gets no marks', () => {
+	page('rtl');
+	assert.equal(translate('{0} — {1}', ['تعليق', 'أحمد']), 'تعليق — أحمد');
+});
+
 test('a translated string is left as it is', () => {
 	page('rtl', { Cancel: 'إلغاء', '{0} pages': '{0} صفحات' });
 	assert.equal(translate('Cancel'), 'إلغاء');

@@ -49,8 +49,7 @@ html[data-theme="light"] {
 	text-align: right;
 }
 
-/* Gecko puts one ellipsis on the box's end, the left, even when plaintext
-   runs the line left to right. Only Gecko reads two values (left, right). */
+/* Gecko ellipsizes the box's end (left) even for an LTR line; only Gecko reads two values. */
 :dir(rtl) .truncate {
 	text-overflow: ellipsis ellipsis;
 }

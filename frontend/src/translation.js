@@ -31,8 +31,9 @@ export function translate(message, replace, context = null) {
 		? format(translatedMessage, replace)
 		: translatedMessage;
 
-	// An untranslated string is English. In a right-to-left page the bidi
-	// algorithm would move its edge punctuation and numbers to the wrong side.
-	const untranslated = translatedMessage === message;
-	return untranslated && document.dir === 'rtl' ? `${LRM}${text}${LRM}` : text;
+	// Fallback English in an RTL page: LRMs keep its edge punctuation and numbers in place.
+	const english =
+		translatedMessage === message &&
+		/[A-Za-z]/.test(message?.replace(/{\d+}/g, '') ?? '');
+	return english && document.dir === 'rtl' ? `${LRM}${text}${LRM}` : text;
 }
