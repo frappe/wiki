@@ -241,3 +241,40 @@ test('an English reader keeps the left-to-right layout', async ({
 		'ltr',
 	);
 });
+
+test('a long Arabic space name keeps its letters whole and still truncates', async ({
+	browser,
+	baseURL,
+	request,
+	wiki,
+}) => {
+	const spaceName = `إِلْغَاءُ دَلِيلِ المُسْتَخْدِمِ وَالإِعْدَادَاتِ الطَّوِيلَةِ ${Date.now().toString(36)}`;
+	await wiki.space({ space_name: spaceName });
+	const context = await signInAsArabicUser(browser, request, baseURL);
+	const page = await context.newPage();
+	await page.setViewportSize({ width: 1280, height: 900 });
+
+	await page.goto('/wiki-app');
+
+	const label = page
+		.locator('[data-slot="sidebar"]')
+		.getByRole('link', { name: spaceName })
+		.locator('.truncate');
+	// Arabic fallback fonts reach past the 1.15 line box, so only the inline axis may clip (#1024).
+	await expect(label).toHaveCSS('overflow-x', 'clip');
+	await expect(label).toHaveCSS('overflow-y', 'visible');
+	await expect(label).toHaveCSS('text-overflow', 'ellipsis');
+	const fit = await label.evaluate((element) => {
+		const box = element.getBoundingClientRect();
+		const row = element.closest('a')?.getBoundingClientRect();
+		const text = document.createRange();
+		text.selectNodeContents(element);
+		return {
+			insideRow: !!row && box.left >= row.left && box.right <= row.right,
+			truncated:
+				box.width > 0 && text.getBoundingClientRect().width > box.width,
+		};
+	});
+	expect(fit).toEqual({ insideRow: true, truncated: true });
+	await context.close();
+});
