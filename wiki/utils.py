@@ -83,16 +83,7 @@ def fingerprint_js_url() -> str:
 
 
 def check_app_permission():
-	"""Check if user has permission to access the app (for showing the app on app screen)"""
-
-	if frappe.session.user == "Administrator":
-		return True
-
-	roles = frappe.get_roles()
-	if "Wiki Manager" in roles:
-		return True
-
-	return False
+	return bool(frappe.has_permission("Wiki Space", "read"))
 
 
 def add_wiki_user_role(doc, event=None):

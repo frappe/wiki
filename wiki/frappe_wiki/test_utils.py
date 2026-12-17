@@ -1,8 +1,11 @@
+import json
+from collections import defaultdict
 from unittest.mock import patch
 
 import frappe
 
 from wiki.tests import WikiTestCase as FrappeTestCase
+from wiki.tests.factory import make_user
 from wiki.utils import (
 	DEFAULT_SPACE_ICON,
 	SPACE_COLORS,
@@ -121,3 +124,49 @@ class TestFingerprintJsUrl(FrappeTestCase):
 	def test_falls_back_to_the_cdn_when_frappe_bundles_none(self):
 		with patch("wiki.utils.os.path.exists", return_value=False):
 			self.assertEqual(fingerprint_js_url(), "https://openfpcdn.io/fingerprintjs/v3")
+
+
+class TestWikiAppOnDesk(FrappeTestCase):
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def wiki_on_apps_screen(self, user: str) -> bool:
+		from frappe.apps import get_apps
+
+		frappe.set_user(user)
+		frappe.local.request_cache = defaultdict(dict)
+		return any(app["name"] == "wiki" for app in get_apps())
+
+	def wiki_desktop_icon_permitted(self, user: str) -> bool:
+		try:
+			from frappe.desk.doctype.desktop_icon.desktop_icon import is_icon_permitted
+		except ImportError:
+			self.skipTest("this Frappe has no Desktop Icon grid")
+
+		with open(frappe.get_app_path("wiki", "desktop_icon", "wiki.json")) as f:
+			icon = frappe.get_doc(json.load(f))
+		frappe.set_user(user)
+		return is_icon_permitted(
+			icon, frappe._dict(), roles=[row.role for row in icon.roles], icon_module=None
+		)
+
+	def test_wiki_user_sees_the_wiki_app(self):
+		user = make_user("desk-wiki-user@example.com", "Wiki User").name
+		self.assertNotIn("Wiki Manager", frappe.get_roles(user))
+
+		self.assertTrue(self.wiki_on_apps_screen(user))
+		self.assertTrue(self.wiki_desktop_icon_permitted(user))
+
+	def test_wiki_manager_sees_the_wiki_app(self):
+		user = make_user("desk-wiki-manager@example.com", "Wiki Manager").name
+
+		self.assertTrue(self.wiki_on_apps_screen(user))
+		self.assertTrue(self.wiki_desktop_icon_permitted(user))
+
+	def test_user_who_cannot_read_a_space_does_not_see_the_wiki_app(self):
+		user = make_user("desk-no-wiki@example.com")
+		user.remove_roles("Wiki User")
+		self.assertFalse(frappe.has_permission("Wiki Space", "read", user=user.name))
+
+		self.assertFalse(self.wiki_on_apps_screen(user.name))
+		self.assertFalse(self.wiki_desktop_icon_permitted(user.name))

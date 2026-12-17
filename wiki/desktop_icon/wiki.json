@@ -10,16 +10,12 @@
 	"link": "/wiki-app",
 	"link_type": "External",
 	"logo_url": "/assets/wiki/images/frappe-wiki-logo.svg",
-	"modified": "2026-10-30 12:00:00.000000",
+	"modified": "2026-12-17 12:00:00.000000",
 	"modified_by": "Administrator",
 	"name": "Wiki",
 	"owner": "Administrator",
 	"parent_icon": "",
-	"roles": [
-		{
-			"role": "Wiki Manager"
-		}
-	],
+	"roles": [],
 	"sidebar": "",
 	"standard": 1
 }
