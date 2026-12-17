@@ -4,6 +4,7 @@
 from unittest.mock import patch
 
 import frappe
+from frappe.modules.patch_handler import PatchType, get_patches_from_app
 from frappe.utils.nestedset import get_descendants_of
 
 from wiki.frappe_wiki.doctype.wiki_change_request.wiki_change_request import (
@@ -283,6 +284,38 @@ class TestWikiSpaceMigration(WikiFixtureMixin, FrappeTestCase):
 		self.assertEqual(
 			frappe.db.count("Wiki Document", {"route": page.route, "is_group": 0}),
 			1,
+		)
+		self.assertEqual(
+			frappe.db.count("Wiki Document", {"route": f"{space.route}/guides", "is_group": 1}),
+			1,
+		)
+
+	def test_v3_patches_migrate_a_v2_space_without_a_name(self):
+		page = self.create_legacy_wiki_page(
+			route=f"v2-page-{frappe.generate_hash(length=6)}",
+			title="V2 Page",
+			content="V2 content",
+		)
+		space = self.create_legacy_space(
+			route=f"v2-space-{frappe.generate_hash(length=6)}",
+			sidebar_rows=[{"wiki_page": page.name, "parent_label": "Guides"}],
+		)
+		self.wiki.track_document(space.root_group)
+		frappe.db.set_value("Wiki Space", space.name, {"space_name": None, "root_group": None})
+
+		space_patches = {
+			backfill_space_name.__name__,
+			migrate_to_new_tree_document_structure.__name__,
+		}
+		before = self.wiki.snapshot_documents()
+		for patch_name in get_patches_from_app("wiki", PatchType.post_model_sync):
+			if patch_name in space_patches:
+				frappe.get_attr(f"{patch_name}.execute")()
+		self.wiki.track_new(before)
+
+		self.assertEqual(
+			frappe.db.get_value("Wiki Space", space.name, "space_name"),
+			space_name_from_route(space.route),
 		)
 		self.assertEqual(
 			frappe.db.count("Wiki Document", {"route": f"{space.route}/guides", "is_group": 1}),
