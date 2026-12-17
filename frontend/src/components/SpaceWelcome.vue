@@ -37,7 +37,7 @@
                 {{ hasPages ? __('Pick a page to edit') : emptyHeading }}
             </p>
             <p class="mt-1 max-w-md text-sm text-ink-gray-5">
-                {{ hasPages ? __('Choose a page from the tree on the left.') : emptyHint }}
+                {{ hasPages ? __('Choose a page from the tree.') : emptyHint }}
             </p>
             <Button
                 v-if="!readonly && !hasPages"

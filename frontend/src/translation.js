@@ -3,13 +3,15 @@ export default function translationPlugin(app) {
 	window.__ = translate;
 }
 
+const LRM = '\u200E';
+
 function format(message, replace) {
 	return message.replace(/{(\d+)}/g, (match, number) =>
 		typeof replace[number] !== 'undefined' ? replace[number] : match,
 	);
 }
 
-function translate(message, replace, context = null) {
+export function translate(message, replace, context = null) {
 	const translatedMessages = window.translatedMessages || {};
 	let translatedMessage = '';
 
@@ -25,9 +27,13 @@ function translate(message, replace, context = null) {
 	}
 
 	const hasPlaceholders = /{\d+}/.test(message);
-	if (!hasPlaceholders) {
-		return translatedMessage;
-	}
+	const text = hasPlaceholders
+		? format(translatedMessage, replace)
+		: translatedMessage;
 
-	return format(translatedMessage, replace);
+	// Fallback English in an RTL page: LRMs keep its edge punctuation and numbers in place.
+	const english =
+		translatedMessage === message &&
+		/[A-Za-z]/.test(message?.replace(/{\d+}/g, '') ?? '');
+	return english && document.dir === 'rtl' ? `${LRM}${text}${LRM}` : text;
 }

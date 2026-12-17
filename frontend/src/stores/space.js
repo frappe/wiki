@@ -191,7 +191,8 @@ export const useSpaceStore = defineStore('space', () => {
 		const id = spaceId.value;
 		const changeRequest = await draftChangeRequestResource.submit({
 			wiki_space: id,
-			title,
+			// translate() adds LRMs for display only.
+			title: title?.replaceAll('\u200E', ''),
 		});
 		await draftStore.hydrate(id, changeRequest);
 		return changeRequest;
