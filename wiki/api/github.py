@@ -236,8 +236,10 @@ def _token_valid(expires_at: Any) -> bool:
 def _cache_user_token(user: str, token: str, expires_at: Any) -> None:
 	ttl = _USER_TOKEN_TTL
 	if expires_at:
-		secs = int((get_datetime(expires_at) - now_datetime()).total_seconds())
-		ttl = max(60, min(ttl, secs))
+		secs = int((get_datetime(expires_at) - now_datetime()).total_seconds()) - 60
+		if secs <= 0:
+			return
+		ttl = min(ttl, secs)
 	frappe.cache().set_value(_user_token_key(user), token, expires_in_sec=ttl)
 
 
@@ -247,7 +249,7 @@ def forget_cached_user_token(user: str) -> None:
 
 def _disconnect_user(user: str) -> None:
 	if frappe.db.exists(CONNECTION_DOCTYPE, user):
-		frappe.delete_doc(CONNECTION_DOCTYPE, user, ignore_permissions=True)
+		frappe.delete_doc(CONNECTION_DOCTYPE, user, ignore_permissions=True, delete_permanently=True)
 	forget_cached_user_token(user)
 
 

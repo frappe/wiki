@@ -178,7 +178,7 @@
 									:description="__('Folder in the repo to sync. Supports nested paths like docs/guide.')"
 								/>
 							</template>
-							<ErrorMessage :message="installationsResource.error || repos.error || branches.error" />
+							<ErrorMessage :message="repos.error || branches.error" />
 						</template>
 					</template>
 				</template>
@@ -269,6 +269,8 @@ function handleRejectedToken(error) {
 	if (error?.exc_type !== 'GitHubUserTokenRejected') return false;
 	githubRejectedError.value = error.messages?.[0] || error.message;
 	githubConnected.setData(false);
+	stopConnectPoll();
+	newSpace.github_installation_id = '';
 	return true;
 }
 
@@ -628,7 +630,7 @@ const handleCreateSpace = async () => {
 		if (payload.git_synced) {
 			const valid = await branchIsValid(payload.repo_full_name, payload.branch);
 			if (!valid) {
-				if (!formError.value) {
+				if (!formError.value && githubConnected.data) {
 					formError.value = __('Branch "{0}" does not exist in {1}.', [
 						payload.branch,
 						payload.repo_full_name,

@@ -4,6 +4,7 @@
 import hashlib
 import hmac
 import json
+from unittest.mock import patch
 
 import frappe
 import jwt
@@ -315,7 +316,9 @@ class TestGithubAuth(FrappeTestCase):
 				github.store_user_token(user, {"access_token": "gho_revoked"})
 				github.requests = _FakeRequests(get=lambda url, headers: _FakeResponse({}, status=401))
 
-				self.assertRaises(github.GitHubUserTokenRejected, call)
+				with patch.object(frappe.db, "commit") as commit:
+					self.assertRaises(github.GitHubUserTokenRejected, call)
+				commit.assert_called_once()
 
 				self.assertFalse(frappe.db.exists(github.CONNECTION_DOCTYPE, user))
 				self.assertIsNone(frappe.cache().get_value(github._user_token_key(user)))
