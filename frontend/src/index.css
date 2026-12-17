@@ -1,4 +1,3 @@
-@import "./assets/Inter/inter.css";
 @import "frappe-ui/style.css";
 /* The editor and list family stylesheets used to be imported here. Their
    subpath exports are gone — the `frappe-ui/editor` and `frappe-ui/list`
