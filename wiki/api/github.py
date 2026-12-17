@@ -25,6 +25,7 @@ import hmac
 import ipaddress
 import secrets
 import time
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import quote, urlencode, urlparse
 
@@ -48,6 +49,10 @@ _OAUTH_STATE_TTL = 10 * 60
 # 60s of clock-skew leeway on the issued-at claim.
 _JWT_TTL = 9 * 60
 _JWT_LEEWAY = 60
+
+
+class GitHubUserTokenRejected(frappe.ValidationError):
+	pass
 
 
 def _settings():
@@ -75,6 +80,13 @@ def _headers(token: str) -> dict[str, str]:
 	}
 
 
+def _user_get(url: str, token: str) -> requests.Response:
+	resp = requests.get(url, headers=_headers(token), timeout=30)
+	if resp.status_code == 401:
+		raise GitHubUserTokenRejected
+	return resp
+
+
 def installation_access_token(installation_id: str | int) -> str:
 	"""Mint a short-lived installation access token (never stored).
 
@@ -92,11 +104,7 @@ def installation_access_token(installation_id: str | int) -> str:
 
 def installations(token: str) -> list[dict[str, Any]]:
 	"""List the App installations the connecting user can access."""
-	resp = requests.get(
-		f"{GITHUB_API}/user/installations?per_page=100",
-		headers=_headers(token),
-		timeout=30,
-	)
+	resp = _user_get(f"{GITHUB_API}/user/installations?per_page=100", token)
 	resp.raise_for_status()
 	result = []
 	for inst in resp.json().get("installations", []):
@@ -160,22 +168,14 @@ def repositories(
 		scope = "org" if (account_type or "").lower() == "organization" else "user"
 		query = f"{search} in:name fork:true {scope}:{login}"
 		params = urlencode({"q": query, "per_page": REPO_PAGE_SIZE, "page": page})
-		resp = requests.get(
-			f"{GITHUB_API}/search/repositories?{params}",
-			headers=_headers(token),
-			timeout=30,
-		)
+		resp = _user_get(f"{GITHUB_API}/search/repositories?{params}", token)
 		resp.raise_for_status()
 		data = resp.json()
 		repos = [_repo_brief(r) for r in data.get("items", [])]
 		has_more = page * REPO_PAGE_SIZE < int(data.get("total_count", 0))
 	else:
 		params = urlencode({"per_page": REPO_PAGE_SIZE, "page": page})
-		resp = requests.get(
-			f"{GITHUB_API}/user/installations/{installation_id}/repositories?{params}",
-			headers=_headers(token),
-			timeout=30,
-		)
+		resp = _user_get(f"{GITHUB_API}/user/installations/{installation_id}/repositories?{params}", token)
 		resp.raise_for_status()
 		batch = resp.json().get("repositories", [])
 		repos = [_repo_brief(r) for r in batch]
@@ -187,11 +187,7 @@ def repositories(
 def repo_branches(repo_full_name: str, token: str) -> list[str]:
 	"""Branch names for a repo (first 100 — covers virtually every repo)."""
 	params = urlencode({"per_page": 100})
-	resp = requests.get(
-		f"{GITHUB_API}/repos/{repo_full_name}/branches?{params}",
-		headers=_headers(token),
-		timeout=30,
-	)
+	resp = _user_get(f"{GITHUB_API}/repos/{repo_full_name}/branches?{params}", token)
 	resp.raise_for_status()
 	return [b.get("name") for b in resp.json() if b.get("name")]
 
@@ -202,11 +198,7 @@ def branch_exists(repo_full_name: str, branch: str, token: str) -> bool:
 	Goes straight at the branch endpoint instead of scanning `repo_branches`,
 	which only returns the first 100 branches.
 	"""
-	resp = requests.get(
-		f"{GITHUB_API}/repos/{repo_full_name}/branches/{quote(branch)}",
-		headers=_headers(token),
-		timeout=30,
-	)
+	resp = _user_get(f"{GITHUB_API}/repos/{repo_full_name}/branches/{quote(branch)}", token)
 	if resp.status_code == 404:
 		return False
 	resp.raise_for_status()
@@ -247,6 +239,16 @@ def _cache_user_token(user: str, token: str, expires_at: Any) -> None:
 		secs = int((get_datetime(expires_at) - now_datetime()).total_seconds())
 		ttl = max(60, min(ttl, secs))
 	frappe.cache().set_value(_user_token_key(user), token, expires_in_sec=ttl)
+
+
+def forget_cached_user_token(user: str) -> None:
+	frappe.cache().delete_value(_user_token_key(user))
+
+
+def _disconnect_user(user: str) -> None:
+	if frappe.db.exists(CONNECTION_DOCTYPE, user):
+		frappe.delete_doc(CONNECTION_DOCTYPE, user, ignore_permissions=True)
+	forget_cached_user_token(user)
 
 
 def store_user_token(user: str, payload: dict[str, Any]) -> None:
@@ -502,29 +504,43 @@ def _require_user_token() -> str:
 # --------------------------------------------------------------------------- #
 # Whitelisted picker endpoints (read the connected user's cached OAuth token)
 # --------------------------------------------------------------------------- #
+def _with_user_token(fetch: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+	"""Call ``fetch`` with the user's token, and disconnect them if GitHub rejects it."""
+	try:
+		return fetch(*args, token=_require_user_token(), **kwargs)
+	except GitHubUserTokenRejected:
+		_disconnect_user(frappe.session.user)
+		# The throw below rolls the request back, which would restore the rejected token.
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		frappe.throw(
+			_("GitHub no longer accepts your connection. Connect GitHub again."),
+			GitHubUserTokenRejected,
+		)
+
+
 @frappe.whitelist()
 def is_connected() -> bool:
 	return bool(get_user_token())
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def my_installations() -> list[dict[str, Any]]:
-	return installations(_require_user_token())
+	return _with_user_token(installations)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def my_repositories(installation_id: str | int, search: str | None = None, page: int = 1) -> dict[str, Any]:
-	return repositories(installation_id, _require_user_token(), search=search, page=page)
+	return _with_user_token(repositories, installation_id, search=search, page=page)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def my_repo_branches(repo_full_name: str) -> list[str]:
-	return repo_branches(repo_full_name, _require_user_token())
+	return _with_user_token(repo_branches, repo_full_name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def my_branch_exists(repo_full_name: str, branch: str) -> bool:
-	return branch_exists(repo_full_name, branch, _require_user_token())
+	return _with_user_token(branch_exists, repo_full_name, branch)
 
 
 @frappe.whitelist()

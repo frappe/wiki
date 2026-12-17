@@ -3,6 +3,8 @@
 
 from frappe.model.document import Document
 
+from wiki.api.github import forget_cached_user_token
+
 
 class WikiGitHubConnection(Document):
 	# begin: auto-generated types
@@ -21,4 +23,8 @@ class WikiGitHubConnection(Document):
 		user: DF.Link
 	# end: auto-generated types
 
-	pass
+	def on_update(self):
+		forget_cached_user_token(self.user)
+
+	def on_trash(self):
+		forget_cached_user_token(self.user)
