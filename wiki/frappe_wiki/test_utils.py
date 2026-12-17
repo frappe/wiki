@@ -154,7 +154,7 @@ class TestWikiAppOnDesk(FrappeTestCase):
 	def test_wiki_user_sees_the_wiki_app(self):
 		self.assertTrue(self.wiki_on_apps_screen(self.make_wiki_user()))
 
-	def test_desk_user_the_wiki_app_would_turn_away_does_not_see_it(self):
+	def test_desk_user_without_a_wiki_app_role_does_not_see_it(self):
 		users = {
 			role: self.make_desk_user_without_wiki_user(role) for role in ("Report Manager", "Wiki Approver")
 		}
