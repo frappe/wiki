@@ -1,8 +1,11 @@
+import json
+from collections import defaultdict
 from unittest.mock import patch
 
 import frappe
 
 from wiki.tests import WikiTestCase as FrappeTestCase
+from wiki.tests.factory import make_user
 from wiki.utils import (
 	DEFAULT_SPACE_ICON,
 	SPACE_COLORS,
@@ -121,3 +124,64 @@ class TestFingerprintJsUrl(FrappeTestCase):
 	def test_falls_back_to_the_cdn_when_frappe_bundles_none(self):
 		with patch("wiki.utils.os.path.exists", return_value=False):
 			self.assertEqual(fingerprint_js_url(), "https://openfpcdn.io/fingerprintjs/v3")
+
+
+class TestWikiAppOnDesk(FrappeTestCase):
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.local.request_cache = defaultdict(dict)
+
+	def wiki_on_apps_screen(self, user: str) -> bool:
+		from frappe.apps import get_apps
+
+		frappe.set_user(user)
+		frappe.local.request_cache = defaultdict(dict)
+		return any(app["name"] == "wiki" for app in get_apps())
+
+	def make_wiki_user(self) -> str:
+		user = make_user("desk-wiki-user@example.com", "Wiki User").name
+		self.assertNotIn("Wiki Manager", frappe.get_roles(user))
+		return user
+
+	def make_desk_user_without_wiki_user(self, role: str = "Report Manager") -> str:
+		user = make_user(f"desk-{frappe.scrub(role)}@example.com", role)
+		user.reload()
+		user.remove_roles("Wiki User")
+		self.assertEqual(user.user_type, "System User")
+		self.assertNotIn("Wiki User", frappe.get_roles(user.name))
+		return user.name
+
+	def test_wiki_user_sees_the_wiki_app(self):
+		self.assertTrue(self.wiki_on_apps_screen(self.make_wiki_user()))
+
+	def test_desk_user_without_a_wiki_app_role_does_not_see_it(self):
+		users = {
+			role: self.make_desk_user_without_wiki_user(role) for role in ("Report Manager", "Wiki Approver")
+		}
+		for role, user in users.items():
+			with self.subTest(role=role):
+				self.assertFalse(self.wiki_on_apps_screen(user))
+
+	def test_portal_user_is_not_sent_to_the_wiki_app(self):
+		user = make_user("portal-wiki-user@example.com").name
+		self.assertEqual(frappe.db.get_value("User", user, "user_type"), "Website User")
+		self.assertIn("Wiki User", frappe.get_roles(user))
+
+		self.assertFalse(self.wiki_on_apps_screen(user))
+
+	def test_wiki_desktop_icon_follows_the_app_permission(self):
+		try:
+			from frappe.desk.doctype.desktop_icon.desktop_icon import is_icon_permitted
+		except ImportError:
+			self.skipTest("this Frappe has no Desktop Icon grid")
+
+		with open(frappe.get_app_path("wiki", "desktop_icon", "wiki.json")) as f:
+			icon = frappe.get_doc(json.load(f))
+		roles = [row.role for row in icon.roles]
+
+		for user, expected in [
+			(self.make_wiki_user(), True),
+			(self.make_desk_user_without_wiki_user(), False),
+		]:
+			frappe.set_user(user)
+			self.assertEqual(is_icon_permitted(icon, frappe._dict(), roles=roles, icon_module=None), expected)
