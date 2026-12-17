@@ -3,11 +3,6 @@ import { expect, test } from '../fixtures';
 import { failMethod } from '../helpers/mock';
 import { appUrl } from '../helpers/routes';
 
-/**
- * A failed account lookup in the New Space dialog must never read as "the App
- * is not installed". Regression: a token GitHub rejected showed the install
- * prompt, which cannot fix it, and nothing offered to reconnect.
- */
 const NOT_INSTALLED = 'The GitHub App is not installed on any account yet';
 
 async function fulfillMethod(

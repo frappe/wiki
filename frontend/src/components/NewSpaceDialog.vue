@@ -264,7 +264,6 @@ const newSpace = reactive({
 // user's token is cached server-side, then list their installations and repos.
 const githubConnected = createResource({ url: 'wiki.api.github.is_connected' });
 
-// The server drops a token GitHub rejects, so go back to the connect step.
 const githubRejectedError = ref('');
 function handleRejectedToken(error) {
 	if (error?.exc_type !== 'GitHubUserTokenRejected') return false;

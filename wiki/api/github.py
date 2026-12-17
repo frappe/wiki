@@ -505,12 +505,10 @@ def _require_user_token() -> str:
 # Whitelisted picker endpoints (read the connected user's cached OAuth token)
 # --------------------------------------------------------------------------- #
 def _with_user_token(fetch: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
-	"""Call ``fetch`` with the user's token, and disconnect them if GitHub rejects it."""
 	try:
 		return fetch(*args, token=_require_user_token(), **kwargs)
 	except GitHubUserTokenRejected:
 		_disconnect_user(frappe.session.user)
-		# The throw below rolls the request back, which would restore the rejected token.
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 		frappe.throw(
 			_("GitHub no longer accepts your connection. Connect GitHub again."),
