@@ -41,7 +41,7 @@ html[data-theme="light"] {
 }
 
 /* Descenders, and Arabic or Devanagari fallback glyphs, reach past the 1.15 line box, so clip only the inline axis. */
-@supports (overflow: clip) {
+@supports (overflow: clip visible) {
 	.truncate {
 		overflow: clip visible;
 	}
