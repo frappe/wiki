@@ -38,7 +38,7 @@ except ImportError:
 
 # Bumped whenever the card template or its token block changes; it is part of
 # the cache fingerprint, so a bump invalidates every cached card for free.
-TEMPLATE_VERSION = "7"
+TEMPLATE_VERSION = "8"
 
 OG_WIDTH = 1200
 OG_HEIGHT = 630
