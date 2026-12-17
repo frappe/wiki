@@ -49,6 +49,12 @@ html[data-theme="light"] {
 	text-align: right;
 }
 
+/* Gecko puts one ellipsis on the box's end, the left, even when plaintext
+   runs the line left to right. Only Gecko reads two values (left, right). */
+:dir(rtl) .truncate {
+	text-overflow: ellipsis ellipsis;
+}
+
 /* frappe-ui still uses physical sides here: Tree indents with padding-left,
    menu, select and settings rows use text-left, Sidebar spaces its rows,
    icons and suffixes with pl-2, ml-2 and mr-2, and Select, menu and tree rows

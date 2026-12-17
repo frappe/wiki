@@ -3,13 +3,15 @@ export default function translationPlugin(app) {
 	window.__ = translate;
 }
 
+const LRM = '\u200E';
+
 function format(message, replace) {
 	return message.replace(/{(\d+)}/g, (match, number) =>
 		typeof replace[number] !== 'undefined' ? replace[number] : match,
 	);
 }
 
-function translate(message, replace, context = null) {
+export function translate(message, replace, context = null) {
 	const translatedMessages = window.translatedMessages || {};
 	let translatedMessage = '';
 
@@ -25,9 +27,12 @@ function translate(message, replace, context = null) {
 	}
 
 	const hasPlaceholders = /{\d+}/.test(message);
-	if (!hasPlaceholders) {
-		return translatedMessage;
-	}
+	const text = hasPlaceholders
+		? format(translatedMessage, replace)
+		: translatedMessage;
 
-	return format(translatedMessage, replace);
+	// An untranslated string is English. In a right-to-left page the bidi
+	// algorithm would move its edge punctuation and numbers to the wrong side.
+	const untranslated = translatedMessage === message;
+	return untranslated && document.dir === 'rtl' ? `${LRM}${text}${LRM}` : text;
 }

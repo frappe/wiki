@@ -59,6 +59,19 @@ async function wordLefts(locator: Locator, words: string[]) {
 	}, words);
 }
 
+/** Clipping the text instead of eliding it changes the pixels only if an ellipsis was drawn. */
+async function showsEllipsis(label: Locator) {
+	const elided = await label.screenshot();
+	await label.evaluate((element: HTMLElement) => {
+		element.style.textOverflow = 'clip';
+	});
+	const clipped = await label.screenshot();
+	await label.evaluate((element: HTMLElement) => {
+		element.style.textOverflow = '';
+	});
+	return !elided.equals(clipped);
+}
+
 async function expectReadsLeftToRight(
 	locator: Locator,
 	first: string,
@@ -162,6 +175,48 @@ test('an Arabic user reads English names with numbers in their written order', a
 		page.getByRole('heading', { level: 1, name: '5 Fixes' }),
 		'5',
 		'Fixes',
+	);
+	await context.close();
+});
+
+test('an Arabic user sees where a long English name is cut', async ({
+	browser,
+	baseURL,
+	request,
+	wiki,
+}) => {
+	const spaceName = `A very long English space name that must truncate ${Date.now()}`;
+	await wiki.space({ space_name: spaceName });
+	const context = await signInAsArabicUser(browser, request, baseURL);
+	const page = await context.newPage();
+	await page.setViewportSize({ width: 1280, height: 900 });
+
+	await page.goto('/wiki-app/spaces');
+	const label = page
+		.getByRole('navigation')
+		.getByRole('link', { name: spaceName })
+		.locator('.truncate');
+	await expectReadsLeftToRight(label, 'very', 'English');
+	expect(await showsEllipsis(label)).toBe(true);
+	await context.close();
+});
+
+test('an Arabic user reads an untranslated sentence with its period last', async ({
+	browser,
+	baseURL,
+	request,
+	wiki,
+}) => {
+	const space = await wiki.space();
+	const context = await signInAsArabicUser(browser, request, baseURL);
+	const page = await context.newPage();
+
+	await page.goto(space.url());
+
+	await expectReadsLeftToRight(
+		page.getByText("This space doesn't have any pages yet."),
+		'This',
+		'.',
 	);
 	await context.close();
 });
