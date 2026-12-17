@@ -82,10 +82,13 @@ def fingerprint_js_url() -> str:
 	return "https://openfpcdn.io/fingerprintjs/v3"
 
 
+WIKI_APP_ROLES = ("Wiki User", "Wiki Manager", "System Manager")
+
+
 def check_app_permission():
 	if frappe.get_cached_value("User", frappe.session.user, "user_type") == "Website User":
 		return False
-	return bool(frappe.has_permission("Wiki Space", "read"))
+	return bool(set(WIKI_APP_ROLES).intersection(frappe.get_roles()))
 
 
 def add_wiki_user_role(doc, event=None):

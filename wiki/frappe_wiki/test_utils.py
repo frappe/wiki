@@ -143,19 +143,24 @@ class TestWikiAppOnDesk(FrappeTestCase):
 		self.assertNotIn("Wiki Manager", frappe.get_roles(user))
 		return user
 
-	def make_desk_user_without_wiki(self) -> str:
-		user = make_user("desk-no-wiki@example.com", "Report Manager")
+	def make_desk_user_without_wiki_user(self, role: str = "Report Manager") -> str:
+		user = make_user(f"desk-{frappe.scrub(role)}@example.com", role)
 		user.reload()
 		user.remove_roles("Wiki User")
 		self.assertEqual(user.user_type, "System User")
-		self.assertFalse(frappe.has_permission("Wiki Space", "read", user=user.name))
+		self.assertNotIn("Wiki User", frappe.get_roles(user.name))
 		return user.name
 
 	def test_wiki_user_sees_the_wiki_app(self):
 		self.assertTrue(self.wiki_on_apps_screen(self.make_wiki_user()))
 
-	def test_desk_user_who_cannot_read_a_space_does_not_see_the_wiki_app(self):
-		self.assertFalse(self.wiki_on_apps_screen(self.make_desk_user_without_wiki()))
+	def test_desk_user_the_wiki_app_would_turn_away_does_not_see_it(self):
+		users = {
+			role: self.make_desk_user_without_wiki_user(role) for role in ("Report Manager", "Wiki Approver")
+		}
+		for role, user in users.items():
+			with self.subTest(role=role):
+				self.assertFalse(self.wiki_on_apps_screen(user))
 
 	def test_portal_user_is_not_sent_to_the_wiki_app(self):
 		user = make_user("portal-wiki-user@example.com").name
@@ -174,6 +179,9 @@ class TestWikiAppOnDesk(FrappeTestCase):
 			icon = frappe.get_doc(json.load(f))
 		roles = [row.role for row in icon.roles]
 
-		for user, expected in [(self.make_wiki_user(), True), (self.make_desk_user_without_wiki(), False)]:
+		for user, expected in [
+			(self.make_wiki_user(), True),
+			(self.make_desk_user_without_wiki_user(), False),
+		]:
 			frappe.set_user(user)
 			self.assertEqual(is_icon_permitted(icon, frappe._dict(), roles=roles, icon_module=None), expected)
