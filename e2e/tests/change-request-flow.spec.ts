@@ -661,8 +661,6 @@ test.describe('Change Request Flow', () => {
 		await page.reload();
 		await page.waitForLoadState('networkidle');
 
-		// The header must reflect the native _assign that frappe.client.get (the
-		// document resource) omits — otherwise the assignee avatars never render.
 		await expect(page.getByTestId('assignee-avatars').first()).toBeVisible();
 
 		await page.getByRole('button', { name: 'Approve', exact: true }).click();

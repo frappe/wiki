@@ -57,7 +57,7 @@ const selected = ref([]);
 
 const users = createListResource({
 	doctype: 'User',
-	fields: ['name', 'full_name'],
+	fields: ['name', 'full_name', 'email'],
 	filters: { enabled: 1, user_type: 'System User' },
 	orderBy: 'full_name asc',
 	pageLength: 500,
@@ -66,7 +66,7 @@ const users = createListResource({
 
 const userOptions = computed(() =>
 	(users.data || []).map((u) => ({
-		label: u.full_name ? `${u.full_name} (${u.name})` : u.name,
+		label: u.full_name ? `${u.full_name} (${u.email})` : u.email,
 		value: u.name,
 	})),
 );

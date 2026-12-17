@@ -42,7 +42,7 @@ from wiki.frappe_wiki.doctype.wiki_revision.wiki_revision import (
 	recompute_revision_hashes,
 )
 from wiki.telemetry import capture
-from wiki.utils import see_latest_rows_after_lock_wait
+from wiki.utils import see_latest_rows_after_lock_wait, user_cards
 from wiki.wiki.markdown import render_markdown
 
 
@@ -90,7 +90,15 @@ def on_doctype_update():
 def get_change_request(name: str) -> dict[str, Any]:
 	cr = frappe.get_doc("Wiki Change Request", name)
 	cr.check_permission("read")
-	return cr.as_dict()
+	return change_request_dict(cr)
+
+
+def change_request_dict(cr: Document) -> dict[str, Any]:
+	"""The change request as a dict, with the reviewer's name so the UI never shows a user ID."""
+	data = cr.as_dict()
+	if cr.reviewed_by:
+		data.reviewed_by_name = user_cards({cr.reviewed_by})[cr.reviewed_by]["full_name"]
+	return data
 
 
 def _can_merge(wiki_space: str | None, user: str | None = None) -> bool:
@@ -588,7 +596,7 @@ def get_or_create_draft_change_request(wiki_space: str, title: str | None = None
 			_archive_stale_draft(cr)
 			cr = None
 	if cr:
-		return cr.as_dict()
+		return change_request_dict(cr)
 
 	space = frappe.get_doc("Wiki Space", wiki_space)
 	default_title = title or f"Draft Changes - {space.space_name}"
@@ -610,12 +618,12 @@ def get_editable_change_request(wiki_space: str, change_request: str | None = No
 			and (is_own_returned or can_edit_in_review(cr))
 			and cr.has_permission("write")
 		):
-			return cr.as_dict()
+			return change_request_dict(cr)
 
 	cr = _find_existing_draft(wiki_space)
 	if not cr or _is_stale_empty_draft(cr):
 		return None
-	return cr.as_dict()
+	return change_request_dict(cr)
 
 
 def _find_existing_draft(wiki_space: str) -> Document | None:
@@ -728,23 +736,57 @@ def list_open_change_requests(wiki_space: str) -> list[dict[str, Any]]:
 	return sorted(rows, key=lambda row: row.modified, reverse=True)
 
 
-def user_cards(users: set[str]) -> dict[str, dict[str, str | None]]:
-	"""Name and image for each user, falling back to the user ID for one that is gone."""
-	found = {
-		user.name: user
-		for user in frappe.get_all(
-			"User",
-			filters={"name": ("in", list(users))},
-			fields=["name", "full_name", "user_image"],
-		)
-	}
-	return {
-		user: {
-			"full_name": (found.get(user) or {}).get("full_name") or user,
-			"image": (found.get(user) or {}).get("user_image"),
-		}
-		for user in users
-	}
+# One row shape for every tab of the Change Requests page; the space fields draw each group header.
+_FEED_FIELDS = [
+	"name",
+	"title",
+	"status",
+	"owner",
+	"modified",
+	"_assign",
+	"archived_at",
+	"merged_at",
+	"wiki_space",
+	"wiki_space.space_name",
+	"wiki_space.space_icon",
+	"wiki_space.space_color",
+	"wiki_space.avatar",
+	"wiki_space.app_switcher_logo",
+]
+
+
+@frappe.whitelist()
+def list_change_request_feed(
+	filters: dict[str, Any] | None = None, start: int = 0, limit: int = 25
+) -> list[dict[str, Any]]:
+	"""One page of the Change Requests page's list, with the owner's name and the assignees."""
+	from frappe.desk.reportview import validate_args
+
+	args = frappe._dict(
+		doctype="Wiki Change Request",
+		fields=list(_FEED_FIELDS),
+		filters=filters,
+		order_by="modified desc",
+		start=cint(start),
+		page_length=cint(limit),
+	)
+	# The checks frappe.client.get_list runs on client filters.
+	validate_args(args)
+	rows = frappe.get_list(**args)
+	assigned = {row.name: _assigned_users(row.pop("_assign")) for row in rows}
+	users = user_cards({row.owner for row in rows}.union(*assigned.values()))
+	for row in rows:
+		row.owner_name = users[row.owner]["full_name"]
+		row.assignees = [{"name": user, **users[user]} for user in assigned[row.name]]
+	return rows
+
+
+def _assigned_users(assign: str | None) -> list[str]:
+	try:
+		users = frappe.parse_json(assign or "[]")
+	except ValueError:
+		return []
+	return [user for user in users if user and isinstance(user, str)] if isinstance(users, list) else []
 
 
 @frappe.whitelist()
@@ -1458,12 +1500,18 @@ def diff_change_request(name: str, scope: str = "summary", doc_key: str | None =
 
 @frappe.whitelist(methods=["GET"])
 def get_change_request_review(name: str) -> dict[str, Any]:
-	"""The author, the last reviewer, and every changed page with both sides as markdown and reader HTML."""
+	"""The author, the last reviewer, the assignees, and every changed page with both sides as markdown and reader HTML."""
 	cr = frappe.get_doc("Wiki Change Request", name)
 	cr.check_permission("read")
 	pages = rendered_changes(*_diff_sides(cr), cr.wiki_space)
-	users = user_cards({user for user in (cr.owner, cr.reviewed_by) if user})
-	return {"author": users[cr.owner], "reviewer": users.get(cr.reviewed_by), "pages": pages}
+	assigned = _assigned_users(cr.get("_assign"))
+	users = user_cards({user for user in (cr.owner, cr.reviewed_by, *assigned) if user})
+	return {
+		"author": users[cr.owner],
+		"reviewer": users.get(cr.reviewed_by),
+		"assignees": [{"name": user, **users[user]} for user in assigned],
+		"pages": pages,
+	}
 
 
 def _diff_sides(cr: Document) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:

@@ -112,7 +112,7 @@
 								{{ row.title }}
 							</div>
 							<div class="mt-1.5 truncate text-sm text-ink-gray-5">
-								{{ row.owner }}
+								{{ row.owner_name }}
 							</div>
 						</div>
 
@@ -129,7 +129,7 @@
 							v-else-if="col.key === 'assign'"
 							class="flex min-w-0 items-center gap-2"
 						>
-							<AssigneeAvatars v-if="row._assign" :assign="row._assign" />
+							<AssigneeAvatars :assignees="row.assignees" />
 							<!-- Rows are router-links (an <a>); .stop halts JS bubbling but
 							     the browser still follows the anchor href, so .prevent is
 							     required to keep the Assign click from navigating to the CR. -->

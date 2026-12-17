@@ -375,8 +375,8 @@ const reviewFeedback = computed(() => {
 	const cr = crStore.currentChangeRequest;
 	const showsReviewComment = changeRequestStatus.value === 'Changes Requested';
 	if (showsReviewComment && cr?.review_comment) {
-		return cr.reviewed_by
-			? __('{0} — {1}', [cr.review_comment, cr.reviewed_by])
+		return cr.reviewed_by_name
+			? __('{0} — {1}', [cr.review_comment, cr.reviewed_by_name])
 			: cr.review_comment;
 	}
 	return '';

@@ -13,6 +13,7 @@ from frappe.utils import add_days, now_datetime
 
 from wiki.api.wiki_space import _pending_revision_spaces
 from wiki.frappe_wiki.doctype.wiki_change_request.wiki_change_request import (
+	_assigned_users,
 	apply_cr_operations,
 	approve_change_request,
 	archive_change_request,
@@ -30,6 +31,7 @@ from wiki.frappe_wiki.doctype.wiki_change_request.wiki_change_request import (
 	get_merge_conflicts,
 	get_or_create_draft_change_request,
 	has_revision_changes,
+	list_change_request_feed,
 	list_change_requests,
 	list_open_change_requests,
 	merge_change_request,
@@ -52,7 +54,7 @@ from wiki.frappe_wiki.doctype.wiki_revision.wiki_revision import (
 	get_revision_item_map,
 )
 from wiki.tests import WikiTestCase as FrappeTestCase
-from wiki.tests.factory import WikiFixtureMixin, make_document, make_space
+from wiki.tests.factory import WikiFixtureMixin, make_document, make_space, make_user
 
 
 def _cached_cards(doc_key: str) -> list[str]:
@@ -1239,6 +1241,78 @@ class TestWikiChangeRequest(FrappeTestCase):
 		request_changes(cr.name, "needs work")
 
 		self.assertEqual(get_change_request_review(cr.name)["reviewer"]["full_name"], "Administrator")
+
+	def test_change_request_names_its_reviewer(self):
+		space = create_test_wiki_space()
+		cr = self._cr_with_change(space, "Reviewer name")
+		reviewer = make_user("cr-reviewer-name@example.com", "Wiki Manager", first_name="Rita")
+		frappe.db.set_value("Wiki Change Request", cr.name, "reviewed_by", reviewer.name)
+
+		self.assertEqual(get_change_request(cr.name).reviewed_by_name, "Rita")
+
+	def test_review_names_the_assignees(self):
+		space = create_test_wiki_space()
+		cr = self._cr_with_change(space, "Assigned review")
+		assignee = self._assign(cr, "cr-review-assignee@example.com", "Asha")
+
+		self.assertEqual(
+			get_change_request_review(cr.name)["assignees"],
+			[{"name": assignee.name, "full_name": "Asha", "image": None}],
+		)
+
+	def test_feed_names_the_owner_and_assignees(self):
+		space = create_test_wiki_space()
+		cr = self._cr_with_change(space, "Feed row")
+		owner = make_user("cr-feed-owner@example.com", "Wiki User", first_name="Ola")
+		frappe.db.set_value("Wiki Change Request", cr.name, "owner", owner.name)
+		assignee = self._assign(cr, "cr-feed-assignee@example.com", "Arun")
+
+		[row] = list_change_request_feed({"name": cr.name})
+
+		self.assertEqual((row.owner_name, row.assignees[0]["full_name"]), ("Ola", "Arun"))
+		self.assertEqual(row.assignees[0]["name"], assignee.name)
+		self.assertNotIn("_assign", row)
+
+	def test_feed_pages_newest_first(self):
+		space = create_test_wiki_space()
+		older = self._cr_with_change(space, "Older")
+		newer = self._cr_with_change(space, "Newer")
+		frappe.db.set_value(
+			"Wiki Change Request", older.name, "modified", add_days(now_datetime(), -1), update_modified=False
+		)
+		filters = {"wiki_space": space.name}
+
+		first = list_change_request_feed(filters, start=0, limit=1)
+		second = list_change_request_feed(filters, start=1, limit=1)
+
+		self.assertEqual([row.name for row in first + second], [newer.name, older.name])
+
+	def test_feed_hides_change_requests_an_outsider_cannot_read(self):
+		space = make_space(roles=[("Wiki Manager", "Read")])
+		cr = self._cr_with_change(space, "Private feed row")
+
+		frappe.set_user(create_user("cr-feed-outsider@example.com", "Wiki User").name)
+		try:
+			self.assertEqual(list_change_request_feed({"name": cr.name}), [])
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_assigned_users_skips_empty_values(self):
+		for raw in (None, "", "null", "[]", '[null, ""]', "123", "not json"):
+			with self.subTest(raw=raw):
+				self.assertEqual(_assigned_users(raw), [])
+		self.assertEqual(_assigned_users('["a", ""]'), ["a"])
+
+	def test_feed_refuses_a_field_that_is_not_on_change_requests(self):
+		with self.assertRaises(frappe.DataError):
+			list_change_request_feed({"no_such_field": 1})
+
+	def _assign(self, cr, email, first_name):
+		from frappe.desk.form.assign_to import add
+
+		user = make_user(email, "Wiki Manager", first_name=first_name)
+		add({"doctype": "Wiki Change Request", "name": cr.name, "assign_to": [user.name]})
+		return user
 
 	def _returned_cr(self, space, author):
 		frappe.set_user(author)

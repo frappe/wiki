@@ -214,7 +214,7 @@
 							<dt class="text-ink-gray-6">{{ __('Last edited') }}</dt>
 							<dd class="bidi-text text-ink-gray-8">{{ lastEdited }}</dd>
 						</div>
-						<div v-if="lastEditedBy" class="flex min-w-0 justify-between gap-3">
+						<div v-if="docResource.doc?.modified_by" class="flex min-w-0 justify-between gap-3">
 							<dt class="shrink-0 text-ink-gray-6">{{ __('Edited by') }}</dt>
 							<dd class="truncate text-ink-gray-8">{{ lastEditedBy }}</dd>
 						</div>
@@ -263,6 +263,7 @@ import {
 	ScrollArea,
 	Switch,
 	dayjsLocal,
+	frappeRequest,
 	toast,
 	useFileUpload,
 } from 'frappe-ui';
@@ -397,7 +398,26 @@ const deskUrl = computed(() => {
 	return `/app/wiki-document/${encodeURIComponent(name)}`;
 });
 
-const lastEditedBy = computed(() => props.docResource.doc?.modified_by || '');
+const lastEditedBy = ref('');
+watch(
+	[() => props.docResource.doc?.name, () => props.docResource.doc?.modified_by],
+	async ([name], [previousName], onCleanup) => {
+		let superseded = false;
+		onCleanup(() => {
+			superseded = true;
+		});
+		if (name !== previousName) lastEditedBy.value = '';
+		if (!name) return;
+		const editor = await frappeRequest({
+			url: 'wiki.frappe_wiki.doctype.wiki_document.wiki_document.get_last_editor',
+			method: 'GET',
+			params: { name },
+		}).catch(() => null);
+		// A late answer may be for another page, or for an older edit of this one.
+		if (!superseded) lastEditedBy.value = editor?.full_name || '';
+	},
+	{ immediate: true },
+);
 
 // With no uploaded image the page still ships an og:image — the generated card
 // from wiki/api/og_image.py. Preview the real endpoint rather than a mock, so
