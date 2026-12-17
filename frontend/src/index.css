@@ -40,6 +40,18 @@ html[data-theme="light"] {
 	scale: -1 1;
 }
 
+/* Descenders, and Arabic or Devanagari fallback glyphs, reach past the 1.15 line box, so clip only the inline axis. */
+@supports (overflow: clip) {
+	.truncate {
+		overflow: clip visible;
+	}
+
+	/* A clip box is not a scroll container, so flex items lose their zero min-width; min-w-* still wins. */
+	:where(.truncate) {
+		min-width: 0;
+	}
+}
+
 /* Plaintext also makes `start` follow the text, so the mirrored side is set by hand. */
 :dir(rtl) :is(.truncate, .bidi-text, .bidi-crumbs :is(a, button) > span) {
 	unicode-bidi: plaintext;

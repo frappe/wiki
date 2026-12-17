@@ -241,3 +241,26 @@ test('an English reader keeps the left-to-right layout', async ({
 		'ltr',
 	);
 });
+
+test('a long Arabic space name keeps its letters whole and still truncates', async ({
+	page,
+	wiki,
+}) => {
+	const spaceName = `إِلْغَاءُ دَلِيلِ المُسْتَخْدِمِ وَالإِعْدَادَاتِ الطَّوِيلَةِ ${Date.now().toString(36)}`;
+	await wiki.space({ space_name: spaceName });
+	await page.setViewportSize({ width: 1280, height: 900 });
+
+	await page.goto('/wiki-app');
+
+	const row = page.getByRole('link', { name: spaceName });
+	const label = row.locator('.truncate');
+	// Arabic fallback fonts reach past the 1.15 line box, so only the inline axis may clip (#1024).
+	await expect(label).toHaveCSS('overflow-x', 'clip');
+	await expect(label).toHaveCSS('overflow-y', 'visible');
+	const spillsOutOfRow = await label.evaluate((element) => {
+		const box = element.getBoundingClientRect();
+		const row = element.closest('a')?.getBoundingClientRect();
+		return !row || box.left < row.left || box.right > row.right;
+	});
+	expect(spillsOutOfRow).toBe(false);
+});
