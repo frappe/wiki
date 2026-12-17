@@ -689,6 +689,8 @@ class WikiDocument(NestedSet):
 				else [],
 				"favicon": wiki_space_doc.favicon,
 				"nested_tree": nested_tree,
+				"expanded_nodes": context["expanded_nodes"]
+				| get_expanded_groups(wiki_space_doc, nested_tree),
 				"folder_name": self.get_folder_name(),
 				"prev_doc": adjacent_docs["prev"],
 				"next_doc": adjacent_docs["next"],
@@ -1105,6 +1107,22 @@ def redirect_to_landing_page(location: str):
 	"""302, not 301: the landing page moves whenever the sidebar is reordered."""
 	frappe.flags.redirect_location = location
 	raise frappe.Redirect(302)
+
+
+def get_expanded_groups(wiki_space, nested_tree: list) -> set[str]:
+	"""Every group in the tree when the space's `.wiki.yml` sets `expand_sidebar: true`, else none."""
+	config = json.loads(wiki_space.wiki_config or "{}")
+	if config.get("expand_sidebar") is not True:
+		return set()
+
+	groups = set()
+	pending = list(nested_tree)
+	while pending:
+		node = pending.pop()
+		if node.get("is_group"):
+			groups.add(node["name"])
+			pending.extend(node.get("children") or [])
+	return groups
 
 
 def get_landing_redirect_for_route(route: str) -> str | None:

@@ -102,6 +102,8 @@ When you use a sidebar config file:
 - With a `label`, an `autogenerate` group uses the `README.md` or `index.md` of the folder as its content.
 - A `README.md` or `index.md` at the top level of the list opens at the URL of the space.
 
+The sidebar opens only the group of the current page. To open every group, add `expand_sidebar: true` at the top level of the file, next to `sidebar`.
+
 The same list in `.wiki.json`:
 
 ```json
