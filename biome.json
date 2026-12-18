@@ -13,8 +13,7 @@
 		"ignore": [
 			"wiki/wiki/doctype/**/*",
 			"wiki/public/js/**/*",
-			"wiki/public/css/**/*",
-			"**/assets/Inter/**"
+			"wiki/public/css/**/*"
 		]
 	},
 	"linter": {

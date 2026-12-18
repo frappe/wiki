@@ -1,12 +1,17 @@
+/* Variable fonts usage:
+:root { font-family: "Inter", sans-serif; }
+@supports (font-variation-settings: normal) {
+  :root { font-family: "InterVar", sans-serif; font-optical-sizing: auto; }
+} */
 @font-face {
   font-family: 'InterVar';
   font-weight: 100 900;
   font-display: swap;
   font-style: normal;
   src:
-    url('/assets/wiki/fonts/Inter.var.woff2?v=3.19') format('woff2-variations'),
-    url('Inter.var.woff2?v=3.19') format('woff2');
-  src: url('Inter.var.woff2?v=3.19') format('woff2') tech('variations');
+    url('/assets/wiki/fonts/Inter.var.woff2?v=d30c3bd0') format('woff2-variations'),
+    url('/assets/wiki/fonts/Inter.var.woff2?v=d30c3bd0') format('woff2');
+  src: url('/assets/wiki/fonts/Inter.var.woff2?v=d30c3bd0') format('woff2') tech('variations');
   unicode-range:
     U+0000-05FF, /* Latin, Greek, Cyrillic, Hebrew */
     U+0700-1FFF, /* Extended Latin, Greek, Cyrillic, Armenian, Georgian */
@@ -20,9 +25,9 @@
   font-display: swap;
   font-style: italic;
   src:
-    url('/assets/wiki/fonts/Inter-Italic.var.woff2?v=3.19') format('woff2-variations'),
-    url('/assets/wiki/fonts/Inter-Italic.var.woff2?v=3.19') format('woff2');
-  src: url('/assets/wiki/fonts/Inter-Italic.var.woff2?v=3.19') format('woff2') tech('variations');
+    url('/assets/wiki/fonts/Inter-Italic.var.woff2?v=d9f448e3') format('woff2-variations'),
+    url('/assets/wiki/fonts/Inter-Italic.var.woff2?v=d9f448e3') format('woff2');
+  src: url('/assets/wiki/fonts/Inter-Italic.var.woff2?v=d9f448e3') format('woff2') tech('variations');
   unicode-range: U+0000-05FF, U+0700-1FFF, U+2C00-2FFF, U+4E00-9FFF, U+AC00-D7AF;
 }
 /* Aliased 'InterVar' font as 'Inter' */
@@ -33,9 +38,9 @@
   font-display: swap;
   font-style: normal;
   src:
-    url('/assets/wiki/fonts/Inter.var.woff2?v=3.19') format('woff2-variations'),
-    url('/assets/wiki/fonts/Inter.var.woff2?v=3.19') format('woff2');
-  src: url('/assets/wiki/fonts/Inter.var.woff2?v=3.19') format('woff2') tech('variations');
+    url('/assets/wiki/fonts/Inter.var.woff2?v=d30c3bd0') format('woff2-variations'),
+    url('/assets/wiki/fonts/Inter.var.woff2?v=d30c3bd0') format('woff2');
+  src: url('/assets/wiki/fonts/Inter.var.woff2?v=d30c3bd0') format('woff2') tech('variations');
   unicode-range:
     U+0000-05FF, /* Latin, Greek, Cyrillic, Hebrew */
     U+0700-1FFF, /* Extended Latin, Greek, Cyrillic, Armenian, Georgian */
@@ -49,8 +54,8 @@
   font-display: swap;
   font-style: italic;
   src:
-    url('/assets/wiki/fonts/Inter-Italic.var.woff2?v=3.19') format('woff2-variations'),
-    url('/assets/wiki/fonts/Inter-Italic.var.woff2?v=3.19') format('woff2');
-  src: url('/assets/wiki/fonts/Inter-Italic.var.woff2?v=3.19') format('woff2') tech('variations');
+    url('/assets/wiki/fonts/Inter-Italic.var.woff2?v=d9f448e3') format('woff2-variations'),
+    url('/assets/wiki/fonts/Inter-Italic.var.woff2?v=d9f448e3') format('woff2');
+  src: url('/assets/wiki/fonts/Inter-Italic.var.woff2?v=d9f448e3') format('woff2') tech('variations');
   unicode-range: U+0000-05FF, U+0700-1FFF, U+2C00-2FFF, U+4E00-9FFF, U+AC00-D7AF;
 }
