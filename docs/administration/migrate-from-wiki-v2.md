@@ -5,7 +5,7 @@ When you upgrade a site from Wiki v2 to v3, `bench migrate` moves your spaces an
 
 ## Before you start
 
-- Wiki v3 runs on Frappe v15 or v16. Make sure that your Frappe version is one of these.
+- Wiki v3 runs on Frappe v15.121.3 or later v15 releases, and on v16.36.1 or later v16 releases. On an older release, update Frappe first. If you do not, the asset build fails.
 - Make a backup of the site and its files.
 
 ```bash
