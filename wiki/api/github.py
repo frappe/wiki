@@ -80,7 +80,7 @@ def _headers(token: str) -> dict[str, str]:
 	}
 
 
-def _user_get(url: str, token: str) -> requests.Response:
+def _fetch_from_github_as_user(url: str, token: str) -> requests.Response:
 	resp = requests.get(url, headers=_headers(token), timeout=30)
 	if resp.status_code == 401:
 		raise GitHubUserTokenRejected
@@ -104,7 +104,7 @@ def installation_access_token(installation_id: str | int) -> str:
 
 def installations(token: str) -> list[dict[str, Any]]:
 	"""List the App installations the connecting user can access."""
-	resp = _user_get(f"{GITHUB_API}/user/installations?per_page=100", token)
+	resp = _fetch_from_github_as_user(f"{GITHUB_API}/user/installations?per_page=100", token)
 	resp.raise_for_status()
 	result = []
 	for inst in resp.json().get("installations", []):
@@ -168,14 +168,16 @@ def repositories(
 		scope = "org" if (account_type or "").lower() == "organization" else "user"
 		query = f"{search} in:name fork:true {scope}:{login}"
 		params = urlencode({"q": query, "per_page": REPO_PAGE_SIZE, "page": page})
-		resp = _user_get(f"{GITHUB_API}/search/repositories?{params}", token)
+		resp = _fetch_from_github_as_user(f"{GITHUB_API}/search/repositories?{params}", token)
 		resp.raise_for_status()
 		data = resp.json()
 		repos = [_repo_brief(r) for r in data.get("items", [])]
 		has_more = page * REPO_PAGE_SIZE < int(data.get("total_count", 0))
 	else:
 		params = urlencode({"per_page": REPO_PAGE_SIZE, "page": page})
-		resp = _user_get(f"{GITHUB_API}/user/installations/{installation_id}/repositories?{params}", token)
+		resp = _fetch_from_github_as_user(
+			f"{GITHUB_API}/user/installations/{installation_id}/repositories?{params}", token
+		)
 		resp.raise_for_status()
 		batch = resp.json().get("repositories", [])
 		repos = [_repo_brief(r) for r in batch]
@@ -187,7 +189,7 @@ def repositories(
 def repo_branches(repo_full_name: str, token: str) -> list[str]:
 	"""Branch names for a repo (first 100 — covers virtually every repo)."""
 	params = urlencode({"per_page": 100})
-	resp = _user_get(f"{GITHUB_API}/repos/{repo_full_name}/branches?{params}", token)
+	resp = _fetch_from_github_as_user(f"{GITHUB_API}/repos/{repo_full_name}/branches?{params}", token)
 	resp.raise_for_status()
 	return [b.get("name") for b in resp.json() if b.get("name")]
 
@@ -198,7 +200,7 @@ def branch_exists(repo_full_name: str, branch: str, token: str) -> bool:
 	Goes straight at the branch endpoint instead of scanning `repo_branches`,
 	which only returns the first 100 branches.
 	"""
-	resp = _user_get(f"{GITHUB_API}/repos/{repo_full_name}/branches/{quote(branch)}", token)
+	resp = _fetch_from_github_as_user(f"{GITHUB_API}/repos/{repo_full_name}/branches/{quote(branch)}", token)
 	if resp.status_code == 404:
 		return False
 	resp.raise_for_status()
@@ -506,7 +508,7 @@ def _require_user_token() -> str:
 # --------------------------------------------------------------------------- #
 # Whitelisted picker endpoints (read the connected user's cached OAuth token)
 # --------------------------------------------------------------------------- #
-def _with_user_token(fetch: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+def _call_with_user_token(fetch: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
 	try:
 		return fetch(*args, token=_require_user_token(), **kwargs)
 	except GitHubUserTokenRejected:
@@ -525,22 +527,22 @@ def is_connected() -> bool:
 
 @frappe.whitelist(methods=["POST"])
 def my_installations() -> list[dict[str, Any]]:
-	return _with_user_token(installations)
+	return _call_with_user_token(installations)
 
 
 @frappe.whitelist(methods=["POST"])
 def my_repositories(installation_id: str | int, search: str | None = None, page: int = 1) -> dict[str, Any]:
-	return _with_user_token(repositories, installation_id, search=search, page=page)
+	return _call_with_user_token(repositories, installation_id, search=search, page=page)
 
 
 @frappe.whitelist(methods=["POST"])
 def my_repo_branches(repo_full_name: str) -> list[str]:
-	return _with_user_token(repo_branches, repo_full_name)
+	return _call_with_user_token(repo_branches, repo_full_name)
 
 
 @frappe.whitelist(methods=["POST"])
 def my_branch_exists(repo_full_name: str, branch: str) -> bool:
-	return _with_user_token(branch_exists, repo_full_name, branch)
+	return _call_with_user_token(branch_exists, repo_full_name, branch)
 
 
 @frappe.whitelist()
