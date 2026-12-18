@@ -4,6 +4,7 @@
 import hashlib
 import hmac
 import json
+from unittest.mock import patch
 
 import frappe
 import jwt
@@ -300,6 +301,60 @@ class TestGithubAuth(FrappeTestCase):
 			frappe.delete_doc(github.CONNECTION_DOCTYPE, user, ignore_permissions=True, force=True)
 		frappe.cache().delete_value(github._user_token_key(user))
 		self.addCleanup(frappe.cache().delete_value, github._user_token_key(user))
+
+	def test_rejected_user_token_disconnects_the_user(self):
+		user = frappe.session.user
+		calls = {
+			"my_installations": lambda: github.my_installations(),
+			"my_repositories": lambda: github.my_repositories("42"),
+			"my_repo_branches": lambda: github.my_repo_branches("acme/docs"),
+			"my_branch_exists": lambda: github.my_branch_exists("acme/docs", "main"),
+		}
+		for name, call in calls.items():
+			with self.subTest(name):
+				self._reset_connection(user)
+				github.store_user_token(user, {"access_token": "gho_revoked"})
+				github.requests = _FakeRequests(get=lambda url, headers: _FakeResponse({}, status=401))
+
+				with patch.object(frappe.db, "commit") as commit:
+					self.assertRaises(github.GitHubUserTokenRejected, call)
+				commit.assert_called_once()
+
+				self.assertFalse(frappe.db.exists(github.CONNECTION_DOCTYPE, user))
+				self.assertIsNone(frappe.cache().get_value(github._user_token_key(user)))
+				self.assertFalse(github.is_connected())
+
+	def test_rejected_app_jwt_keeps_the_user_connected(self):
+		user = frappe.session.user
+		self._reset_connection(user)
+		private_pem, _ = _rsa_keypair()
+		self._configure_app(private_key=private_pem)
+		github.store_user_token(user, {"access_token": "gho_fine"})
+		github.requests = _FakeRequests(get=lambda url, headers: _FakeResponse({}, status=401))
+
+		self.assertRaises(github.requests.HTTPError, github.my_repositories, "42", search="docs")
+
+		self.assertTrue(github.is_connected())
+
+	def test_deleting_the_connection_forgets_the_cached_token(self):
+		user = frappe.session.user
+		self._reset_connection(user)
+		github.store_user_token(user, {"access_token": "gho_cached"})
+
+		frappe.delete_doc(github.CONNECTION_DOCTYPE, user, ignore_permissions=True)
+
+		self.assertIsNone(github.get_user_token(user))
+
+	def test_saving_the_connection_forgets_the_cached_token(self):
+		user = frappe.session.user
+		self._reset_connection(user)
+		github.store_user_token(user, {"access_token": "gho_old"})
+
+		doc = frappe.get_doc(github.CONNECTION_DOCTYPE, user)
+		doc.access_token = "gho_new"
+		doc.save(ignore_permissions=True)
+
+		self.assertEqual(github.get_user_token(user), "gho_new")
 
 	def test_token_persists_across_cache_eviction(self):
 		# The whole point of the DocType: surviving a bench restart (cache loss)

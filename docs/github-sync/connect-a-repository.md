@@ -59,4 +59,6 @@ The wiki makes sure that the branch exists, creates the space and opens it. The 
 
 If the App is not on any account yet, the dialog shows **Install GitHub App**. Click it, and install the App on the account and the repositories that you want to sync. To add another account or organization later, click **Add** next to **GitHub Account or Organization**.
 
+If GitHub stops accepting your connection, for example because the access was revoked on GitHub, the dialog shows **Connect GitHub** again with the message "GitHub no longer accepts your connection". Click **Connect GitHub** to connect again.
+
 For the other fields in the dialog, see [Create a space](../spaces/create-a-space.md). To learn how the files become pages, see [Folder structure and .wiki.yml](folder-structure.md).

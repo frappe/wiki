@@ -79,7 +79,17 @@
 								</template>
 								{{ __('Connect GitHub') }}
 							</Button>
-							<ErrorMessage :message="githubConnected.error" />
+							<ErrorMessage :message="githubConnected.error || githubRejectedError" />
+						</div>
+
+						<div
+							v-else-if="installationsResource.error"
+							class="flex flex-col items-start gap-2 rounded-4 border border-outline-gray-2 p-3"
+						>
+							<ErrorMessage :message="installationsResource.error" />
+							<Button variant="subtle" @click="installationsResource.reload()">
+								{{ __('Retry') }}
+							</Button>
 						</div>
 
 						<!-- Connected but the App isn't installed anywhere yet: offer install. -->
@@ -168,7 +178,7 @@
 									:description="__('Folder in the repo to sync. Supports nested paths like docs/guide.')"
 								/>
 							</template>
-							<ErrorMessage :message="installationsResource.error || repos.error || branches.error" />
+							<ErrorMessage :message="repos.error || branches.error" />
 						</template>
 					</template>
 				</template>
@@ -253,8 +263,20 @@ const newSpace = reactive({
 // in a popup against `/github/authorize`; we poll `is_connected` until the
 // user's token is cached server-side, then list their installations and repos.
 const githubConnected = createResource({ url: 'wiki.api.github.is_connected' });
+
+const githubRejectedError = ref('');
+function handleRejectedToken(error) {
+	if (error?.exc_type !== 'GitHubUserTokenRejected') return false;
+	githubRejectedError.value = error.messages?.[0] || error.message;
+	githubConnected.setData(false);
+	stopConnectPoll();
+	newSpace.github_installation_id = '';
+	return true;
+}
+
 const installationsResource = createResource({
 	url: 'wiki.api.github.my_installations',
+	onError: handleRejectedToken,
 	// A single account is the common case — pick it automatically so the form
 	// collapses to repo-first (the account step hides when there's nothing to choose).
 	onSuccess: (data) => {
@@ -326,7 +348,7 @@ async function loadRepos({ search, reset = false } = {}) {
 		repos.hasMore = !!res?.has_more;
 		if (repos.hasMore) repos.page += 1;
 	} catch (error) {
-		repos.error = error;
+		if (!handleRejectedToken(error)) repos.error = error;
 	} finally {
 		repos.loading = false;
 		repos.loadedOnce = true;
@@ -352,7 +374,7 @@ async function loadBranches(fullName) {
 		branches.list =
 			(await branchesResource.submit({ repo_full_name: fullName })) || [];
 	} catch (error) {
-		branches.error = error;
+		if (!handleRejectedToken(error)) branches.error = error;
 	} finally {
 		branches.loading = false;
 	}
@@ -457,6 +479,7 @@ function connectGithub() {
 		await githubConnected.reload();
 		if (githubConnected.data) {
 			stopConnectPoll();
+			githubRejectedError.value = '';
 			popup.close();
 			installationsResource.fetch();
 		}
@@ -536,6 +559,7 @@ function resetForm() {
 	repos.loadedOnce = false;
 	branches.list = [];
 	formError.value = '';
+	githubRejectedError.value = '';
 	routeManuallyEdited.value = false;
 }
 
@@ -548,6 +572,7 @@ async function branchIsValid(repoFullName, branch) {
 			branch,
 		});
 	} catch (error) {
+		if (handleRejectedToken(error)) return false;
 		formError.value =
 			error?.messages?.[0] ||
 			error?.message ||
@@ -605,7 +630,7 @@ const handleCreateSpace = async () => {
 		if (payload.git_synced) {
 			const valid = await branchIsValid(payload.repo_full_name, payload.branch);
 			if (!valid) {
-				if (!formError.value) {
+				if (!formError.value && githubConnected.data) {
 					formError.value = __('Branch "{0}" does not exist in {1}.', [
 						payload.branch,
 						payload.repo_full_name,
