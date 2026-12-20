@@ -5,11 +5,13 @@ You can use Frappe Wiki on Frappe Cloud, or host it yourself with Frappe Pilot.
 
 ## Supported versions
 
-| Wiki branch | Stability | Frappe branch |
+| Wiki branch | Stability | Frappe version |
 | :--- | :--- | :--- |
 | `master` (v2.x) | stable | v15.x |
-| `version-3` (v3.x) | stable | v15.x and v16.x |
+| `version-3` (v3.x) | stable | v15.121.3 or later v15.x, v16.36.1 or later v16.x |
 | `develop` (nightly) | unstable | `develop` |
+
+Wiki v3 needs interface files that older v15 and v16 releases do not have. On those releases, the asset build fails. Update Frappe before you install Wiki v3.
 
 This guide is for Frappe Wiki v3. If you use Wiki v2, see [Migrate from Wiki v2](../administration/migrate-from-wiki-v2.md).
 

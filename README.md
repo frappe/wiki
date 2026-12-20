@@ -114,11 +114,13 @@ Our goal was clear: an open-source wiki that writers and readers enjoy. Today we
 
 This app is compatible with the following versions of Frappe:
 
-| Wiki branch       | Stability | Frappe branch |
-| :---------------- | :-------- | :------------ |
-| master - v2.x     | stable    | v15.x         |
-| version-3 - v3.x  | stable    | v15.x & v16.x |
-| develop - nightly | unstable  | develop       |
+| Wiki branch       | Stability | Frappe version                                    |
+| :---------------- | :-------- | :------------------------------------------------ |
+| master - v2.x     | stable    | v15.x                                             |
+| version-3 - v3.x  | stable    | v15.121.3 or later v15.x, v16.36.1 or later v16.x |
+| develop - nightly | unstable  | develop                                           |
+
+Older v15 and v16 releases do not have the `@framework/ui` files that Wiki v3 needs, so the asset build fails on them.
 
 On Frappe develop, Wiki also runs on SQLite (`bench new-site --db-type sqlite`). Frappe still marks SQLite support as experimental.
 
