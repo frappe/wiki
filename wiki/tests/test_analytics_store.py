@@ -1,6 +1,11 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
 
+import os
+import tempfile
+import threading
+from unittest.mock import patch
+
 import frappe
 from frappe.utils import getdate
 
@@ -191,3 +196,26 @@ class TestAnalyticsStore(IntegrationTestCase):
 		store.rebuild()
 
 		self.assertEqual(store.totals(*MARCH, ("store/b",))[0], 1)
+
+	def test_readers_in_parallel_threads_create_a_missing_file_once(self):
+		errors = []
+		with tempfile.TemporaryDirectory() as folder:
+			path = os.path.join(folder, "analytics.duckdb")
+			start = threading.Barrier(8)
+
+			def read():
+				start.wait()
+				try:
+					with store.reader() as db:
+						db.execute(f"SELECT COUNT(*) FROM {store.DERIVED}").fetchone()
+				except Exception as e:
+					errors.append(e)
+
+			with patch.object(store, "database_path", return_value=path):
+				threads = [threading.Thread(target=read) for _ in range(8)]
+				for thread in threads:
+					thread.start()
+				for thread in threads:
+					thread.join()
+
+		self.assertEqual(errors, [])
