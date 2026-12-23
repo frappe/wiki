@@ -441,6 +441,24 @@ body.image-viewer-open {
   width: 100%;
 }
 
+/* Columns resized in the editor. Fixed layout never goes below the saved
+   pixels, so a wide table would run past the article; auto layout shrinks the
+   columns to fit. A code block does not wrap and would stretch an auto table,
+   so those stay fixed. A phone is too narrow for the widths and keeps equal
+   columns. Hand-written percentages already fit, so they are left alone. */
+@media (min-width: 768px) {
+  .wiki-rendered table:has(> colgroup > col[width]:not([width$="%"])):not(:has(pre)) {
+    table-layout: auto;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .wiki-rendered col[width]:not([width$="%"]) {
+    width: auto;
+  }
+}
+
 .wiki-rendered th,
 .wiki-rendered td {
   padding: 0.5rem;

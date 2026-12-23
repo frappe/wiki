@@ -178,6 +178,58 @@ test('a table with merged cells keeps its spans', () => {
 	assert.ok(markdown.includes('<th colspan="2"><p>Phase</p></th>'), markdown);
 });
 
+test('a table with resized columns keeps their widths', () => {
+	const markdown = serializeTable(
+		[
+			cell('tableHeader', [paragraph('Code')], { colwidth: [120] }),
+			cell('tableHeader', [paragraph('Item')], { colwidth: null }),
+		],
+		[
+			cell('tableCell', [paragraph('A1')], { colwidth: [120] }),
+			cell('tableCell', [paragraph('Rice')], { colwidth: null }),
+		],
+	);
+	assert.equal(
+		markdown,
+		'<table>\n<colgroup><col width="120"><col></colgroup>\n' +
+			'<tr>\n<th colwidth="120"><p>Code</p></th>\n<th><p>Item</p></th>\n</tr>\n' +
+			'<tr>\n<td colwidth="120"><p>A1</p></td>\n<td><p>Rice</p></td>\n</tr>\n</table>',
+	);
+});
+
+test('a merged cell keeps the width of each column it covers', () => {
+	const markdown = serializeTable(
+		[
+			cell('tableHeader', [paragraph('Phase')], {
+				colspan: 2,
+				colwidth: [0, 80],
+			}),
+			cell('tableHeader', [paragraph('Note')], { colwidth: [200] }),
+		],
+		[
+			cell('tableCell', [paragraph('a')]),
+			cell('tableCell', [paragraph('b')], { colwidth: [80] }),
+			cell('tableCell', [paragraph('c')], { colwidth: [200] }),
+		],
+	);
+	assert.ok(
+		markdown.includes(
+			'<colgroup><col><col width="80"><col width="200"></colgroup>',
+		),
+		markdown,
+	);
+	assert.ok(markdown.includes('<th colspan="2" colwidth="0,80">'), markdown);
+});
+
+test('a table written as HTML keeps its column alignment', () => {
+	const markdown = serializeTable(
+		[cell('tableHeader', [paragraph('Qty')], { align: 'right' })],
+		[cell('tableCell', [bulletList('1')], { align: 'right' })],
+	);
+	assert.ok(markdown.includes('<th style="text-align: right">'), markdown);
+	assert.ok(markdown.includes('<td style="text-align: right">'), markdown);
+});
+
 test('a table of plain cells stays a pipe table', () => {
 	const markdown = serializeTable(
 		[cell('tableHeader', [paragraph('a')])],

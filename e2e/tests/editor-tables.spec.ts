@@ -221,4 +221,78 @@ test.describe('Editor tables (#872)', () => {
 		await page.waitForTimeout(1500);
 		expect(await blockShape(page)).toBe(shape);
 	});
+
+	test('a dragged column width survives a save', async ({ page, wiki }) => {
+		const space = await wiki.space({
+			pages: [{ title: 'Resized Table', content: TABLE_A }],
+		});
+		await wiki.changeRequest(space);
+		const url = space.url('page', space.page('Resized Table').name);
+		await openEditor(page, url);
+
+		const column = page.locator('.ProseMirror th').first();
+		const box = await column.boundingBox();
+		if (!box) throw new Error('the table has no first column');
+		const border = box.x + box.width - 2;
+		const middle = box.y + box.height / 2;
+		await page.mouse.move(border, middle);
+		await expect(page.locator('.column-resize-handle').first()).toBeAttached();
+		await page.mouse.down();
+		await page.mouse.move(border - 100, middle, { steps: 5 });
+		await page.mouse.up();
+
+		const col = page.locator('.ProseMirror col').first();
+		await expect(col).toHaveAttribute('style', /^width: \d+px/);
+		const width = await col.getAttribute('style');
+
+		await saveEditor(page);
+		await expect(page.getByText('Unsaved changes')).toHaveCount(0, {
+			timeout: 10000,
+		});
+		await openEditor(page, url);
+		await expect(col).toHaveAttribute('style', width as string);
+	});
+
+	test('the published page keeps column widths and fits a wide table', async ({
+		page,
+		wiki,
+	}) => {
+		const longCode = `<pre><code>${'word '.repeat(60)}</code></pre>`;
+		const table = (first: number, second: number, content = '<p>b</p>') =>
+			[
+				'<table>',
+				`<colgroup><col width="${first}"><col width="${second}"></colgroup>`,
+				'<tr>',
+				`<td colwidth="${first}"><p>a</p></td>`,
+				`<td colwidth="${second}">${content}</td>`,
+				'</tr>',
+				'</table>',
+			].join('\n');
+		const space = await wiki.space({
+			pages: [
+				{
+					title: 'Column Widths',
+					content: [
+						table(100, 300),
+						table(1000, 3000),
+						table(100, 300, longCode),
+					].join('\n\n'),
+				},
+			],
+		});
+		await page.goto(`/${space.page('Column Widths').route}`);
+
+		const article = await page.locator('#wiki-content').boundingBox();
+		for (const index of [0, 1, 2]) {
+			const rendered = page.locator('#wiki-content table').nth(index);
+			const box = await rendered.boundingBox();
+			const [first, second] = await rendered
+				.locator('td')
+				.evaluateAll((cells) =>
+					cells.map((cell) => cell.getBoundingClientRect().width),
+				);
+			expect(box?.width).toBeLessThanOrEqual((article?.width ?? 0) + 1);
+			expect(second / first).toBeGreaterThan(2);
+		}
+	});
 });

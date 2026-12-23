@@ -696,6 +696,16 @@ class TestTableRendering(unittest.TestCase):
 		self.assertIn("<table>", result)
 		self.assertIn("<code>dict[int, dict | list]</code>", result)
 
+	def test_resized_table_keeps_widths_and_alignment(self):
+		content = (
+			'<table>\n<colgroup><col width="120"><col></colgroup>\n<tr>\n'
+			'<th colwidth="120"><p>Code</p></th>\n'
+			'<th style="text-align: center"><p>Item</p></th>\n</tr>\n</table>'
+		)
+		result = render_markdown(content)
+		self.assertIn('<colgroup><col width="120"><col></colgroup>', result)
+		self.assertRegex(result, r'<th style="text-align: ?center;?"><p>Item</p></th>')
+
 
 class TestInternalLinkRendering(unittest.TestCase):
 	"""`[Label](wiki:<doc_key>)` renders with the key, for the reader to resolve."""
