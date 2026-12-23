@@ -46,17 +46,17 @@ def get_feedback_limit():
 	return wiki_settings.feedback_submission_limit or 20
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=get_feedback_limit, seconds=60 * 60)
 def submit_feedback(
-	wiki_document=None,
-	type=None,
-	feedback=None,
-	email=None,
+	wiki_document: str | None = None,
+	type: str | None = None,
+	feedback: str | None = None,
+	email: str | None = None,
 	# Legacy parameters for backwards compatibility
-	name=None,
-	rating=None,
-	feedback_index=None,
+	name: str | None = None,
+	rating: float | str | None = None,
+	feedback_index: int | str | None = None,
 ):
 	"""
 	Submit feedback for a wiki document.

@@ -8,6 +8,7 @@ from urllib.parse import quote, urlparse
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 from frappe.utils import pretty_date
 from frappe.utils.nestedset import NestedSet, get_descendants_of
 from frappe.utils.print_utils import get_print
@@ -17,7 +18,7 @@ from frappe.website.website_components.metatags import MetaTags
 from werkzeug.wrappers import Response
 
 from wiki.telemetry import capture, reader_config
-from wiki.utils import fingerprint_js_url, see_latest_rows_after_lock_wait, user_cards
+from wiki.utils import NO_RATE_LIMIT, fingerprint_js_url, see_latest_rows_after_lock_wait, user_cards
 from wiki.wiki.markdown import render_markdown, render_markdown_with_toc
 
 WIKI_DOCUMENT_PRINT_FORMAT = "Standard Wiki Document"
@@ -1255,7 +1256,7 @@ def get_last_editor(name: str) -> dict:
 	return user_cards({doc.modified_by})[doc.modified_by]
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], **NO_RATE_LIMIT)  # nosemgrep: guest-whitelisted-method  # fmt: skip
 def get_page_data(route: str) -> dict:
 	"""Page data for client-side navigation between pages of an already rendered space."""
 	doc_name = frappe.db.get_value(
@@ -1268,7 +1269,8 @@ def get_page_data(route: str) -> dict:
 	return doc.get_navigation_data()
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: guest-whitelisted-method
+@rate_limit(limit=100, seconds=10 * 60)
 def download_pdf(route: str):
 	doc_name = frappe.db.get_value(
 		"Wiki Document", {"route": route, "is_group": 0, "is_external_link": 0}, "name"
