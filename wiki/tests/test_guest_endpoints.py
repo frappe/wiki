@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Frappe and Contributors
 # See license.txt
 
-import re
+import ast
 from pathlib import Path
 
 import frappe
@@ -22,28 +22,29 @@ GUEST_ENDPOINTS = {
 }
 
 
-class TestGuestEndpoints(IntegrationTestCase):
-	def test_guest_endpoints_accept_only_the_methods_their_callers_use(self):
-		for path in GUEST_ENDPOINTS:
-			frappe.get_attr(path)
+def whitelist_arguments():
+	"""Yield the dotted path and the keyword arguments of each `whitelist(...)` decorator in Wiki."""
+	app = Path(frappe.get_app_path("wiki"))
+	for file in app.rglob("*.py"):
+		module = ".".join(file.relative_to(app.parent).with_suffix("").parts).removesuffix(".__init__")
+		for node in ast.walk(ast.parse(file.read_text())):
+			for decorator in getattr(node, "decorator_list", []):
+				if isinstance(decorator, ast.Call) and ast.unparse(decorator.func).endswith("whitelist"):
+					yield f"{module}.{node.name}", {kw.arg: kw.value for kw in decorator.keywords}
 
+
+class TestGuestEndpoints(IntegrationTestCase):
+	def test_guest_endpoints_declare_the_expected_methods(self):
 		declared = {
-			f"{fn.__module__}.{fn.__qualname__}": set(frappe.allowed_http_methods_for_whitelisted_func[fn])
-			# Frappe v16 adds QUERY wherever GET is allowed.
-			- {"QUERY"}
-			for fn in frappe.guest_methods
-			if fn.__module__.startswith("wiki.")
+			path: set(ast.literal_eval(arguments["methods"])) if "methods" in arguments else None
+			for path, arguments in whitelist_arguments()
+			if "allow_guest" in arguments
 		}
 
 		self.assertEqual(declared, GUEST_ENDPOINTS)
 
 	def test_no_endpoint_passes_rate_limit_directly(self):
 		"""Frappe before v15.131.0 and v16.66.0 cannot import a module that does. Use NO_RATE_LIMIT."""
-		app = Path(frappe.get_app_path("wiki"))
-		offenders = [
-			str(path.relative_to(app))
-			for path in app.rglob("*.py")
-			if re.search(r"^@frappe\.whitelist\([^)]*\brate_limit=", path.read_text(), re.MULTILINE)
-		]
+		offenders = [path for path, arguments in whitelist_arguments() if "rate_limit" in arguments]
 
 		self.assertEqual(offenders, [])
