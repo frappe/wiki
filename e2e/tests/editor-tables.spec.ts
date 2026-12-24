@@ -293,47 +293,6 @@ test.describe('Editor tables (#872)', () => {
 		expect(await markdownOf('Nested Table')).not.toContain('width');
 	});
 
-	test('inline code in a sized table keeps its link and formatting', async ({
-		page,
-		wiki,
-	}) => {
-		const cells = [
-			'<a href="https://example.com/x"><code>linked</code></a>',
-			'<a href="https://example.com/x">see <code>x</code> here</a>',
-			'<strong><code>bold</code></strong>',
-			'<em><code>italic</code></em>',
-			'<del><code>struck</code></del>',
-		];
-		const table = (contents: string[]) =>
-			[
-				'<table>',
-				'<colgroup><col width="200"></colgroup>',
-				...contents.flatMap((cell) => [
-					'<tr>',
-					`<td colwidth="200"><p>${cell}</p></td>`,
-					'</tr>',
-				]),
-				'</table>',
-			].join('\n');
-		const space = await wiki.space({
-			pages: [
-				{
-					title: 'Formatted Code',
-					content: table([...cells, '<code>cp <em>src</em></code>']),
-				},
-			],
-		});
-		await wiki.changeRequest(space);
-		await openEditor(
-			page,
-			space.url('page', space.page('Formatted Code').name),
-		);
-
-		expect((await roundTrip(page)).second.trim()).toBe(
-			table([...cells, '<code>cp src</code>']),
-		);
-	});
-
 	test('the published page keeps column widths and fits a wide table', async ({
 		page,
 		wiki,

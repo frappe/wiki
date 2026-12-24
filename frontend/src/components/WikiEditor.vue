@@ -84,7 +84,6 @@ import WikiBubbleMenu from './tiptap-extensions/WikiBubbleMenu.vue';
 import WikiToolbar from './tiptap-extensions/WikiToolbar.vue';
 // Import custom extensions
 import { CalloutBlock } from './tiptap-extensions/callout-block.js';
-import { dropExcludedMarks } from './tiptap-extensions/excluded-marks.js';
 import { IframeBlock } from './tiptap-extensions/iframe-block.js';
 import { isEmbedUrlPaste } from './tiptap-extensions/iframe-embed.js';
 import { WikiImage } from './tiptap-extensions/image-extension.js';
@@ -489,11 +488,7 @@ function handlePaste(_view, event) {
 		const { json, uploads } = tagDataImagesInJSON(
 			editor.value.markdown.parse(text),
 		);
-		editor.value
-			.chain()
-			.focus()
-			.insertContent(dropExcludedMarks(editor.value.schema, json))
-			.run();
+		editor.value.chain().focus().insertContent(json).run();
 		uploadPastedDataImages(uploads);
 		return true;
 	}
