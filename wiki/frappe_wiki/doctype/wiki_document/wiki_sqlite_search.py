@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from typing import ClassVar
 
 import frappe
@@ -11,6 +12,12 @@ from wiki.wiki.markdown import DEFAULT_TITLES, render_markdown
 # Frappe v15 inserts a new row on every index_doc and never drops the old one.
 INDEX_DOC_APPENDS = int(frappe.__version__.split(".", 1)[0]) < 16
 
+# Vowel signs and other marks of the scripts from Devanagari to Sinhala. They are
+# part of a word, but unicode61 takes them for separators and indexes "काम" as "क म".
+INDIC_MARKS = "".join(
+	chr(code) for code in range(0x0900, 0x0E00) if unicodedata.category(chr(code)) in ("Mn", "Mc")
+)
+
 
 class WikiSQLiteSearch(SQLiteSearch):
 	INDEX_NAME = "wiki_search.db"
@@ -18,7 +25,7 @@ class WikiSQLiteSearch(SQLiteSearch):
 	INDEX_SCHEMA: ClassVar[dict] = {
 		"text_fields": ["title", "content"],
 		"metadata_fields": ["doctype", "name", "route", "space", "published", "modified"],
-		"tokenizer": "unicode61 remove_diacritics 2 tokenchars '-_'",
+		"tokenizer": f"unicode61 remove_diacritics 2 tokenchars '-_{INDIC_MARKS}'",
 	}
 
 	INDEXABLE_DOCTYPES: ClassVar[dict] = {

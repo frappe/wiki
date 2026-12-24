@@ -97,6 +97,23 @@ class TestIndexedContent(WikiTestCase):
 		self.assertIn("onerror=alert(1)", text)
 
 
+class TestIndicSearch(WikiTestCase):
+	def test_words_are_matched_with_their_vowel_signs(self):
+		root = make_space().root_group
+		pages = {
+			text: make_document(parent=root, title=f"Page {number}", content=text).name
+			for number, text in enumerate(("काम", "कुमार की मदद", "மொழி", "மூழ்கி", "café"))
+		}
+		search = WikiSQLiteSearch()
+		search.drop_index()
+		search.build_index()
+
+		for query, text in (("काम", "काम"), ("कुमार", "कुमार की मदद"), ("மொழி", "மொழி"), ("cafe", "café")):
+			with self.subTest(query=query):
+				names = [result["name"] for result in search.search(query)["results"]]
+				self.assertEqual(names, [pages[text]])
+
+
 class TestRebuildIndex(WikiTestCase):
 	def test_rebuild_makes_code_searchable_and_drops_deleted_pages(self):
 		space = make_space()
