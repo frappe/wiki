@@ -1,5 +1,7 @@
 const EMPHASIS = ['bold', 'italic', 'strike'];
 
+export const CODE_PATTERN = /(?<!`)`([^`]+)`(?!`)/g;
+
 const hasMark = (node, type) =>
 	(node?.marks ?? []).some((mark) => mark.type === type);
 
@@ -14,18 +16,49 @@ export const inlineCode = {
 		const text = helpers.renderChildren(node.content);
 		return node.attrs?.delimited ? text : `\`${text}\``;
 	},
+
+	// WikiStarterKit adds this rule, so that it runs after the emphasis rules.
+	addPasteRules: () => [],
 };
 
 /** Keeps a mark's `**`, `_` or `~~` shortcuts away from inline code such as `*.py`. */
 export const skipInlineCode = {
 	addInputRules() {
-		return this.parent().map((rule) => skipCode(rule, this.editor));
+		return this.parent().map((rule) =>
+			skipOpenCode(skipCode(rule, this.editor)),
+		);
 	},
 
 	addPasteRules() {
-		return this.parent().map((rule) => skipCode(rule, this.editor));
+		return this.parent().map((rule) =>
+			skipBackticks(skipCode(rule, this.editor)),
+		);
 	},
 };
+
+function skipOpenCode(rule) {
+	const { handler } = rule;
+	rule.handler = (props) => {
+		const { input, index } = props.match;
+		if (!input.slice(0, index).includes('`')) handler(props);
+	};
+	return rule;
+}
+
+function skipBackticks(rule) {
+	const { find } = rule;
+	rule.find = (pasted) => {
+		const masked = pasted.replace(CODE_PATTERN, (code) =>
+			'x'.repeat(code.length),
+		);
+		return [...masked.matchAll(find)].map((match) => ({
+			index: match.index,
+			text: match[0],
+			replaceWith: match.at(-1),
+		}));
+	};
+	return rule;
+}
 
 function skipCode(rule, editor) {
 	const { handler } = rule;
@@ -36,11 +69,10 @@ function skipCode(rule, editor) {
 		const start = range.from + match[0].indexOf(match.at(-1));
 		const end = start + match.at(-1).length;
 		const inCode = (from, to) => state.doc.rangeHasMark(from, to, code);
-		if (inCode(opening, start) || inCode(end, range.to)) return null;
-		const result = handler(props);
+		if (inCode(opening, start) || inCode(end, range.to)) return;
+		handler(props);
 		// Without this, the text typed after "**`x`**" becomes code too.
 		state.tr.removeStoredMark(code);
-		return result;
 	};
 	return rule;
 }
@@ -56,40 +88,56 @@ export function delimitInlineCode(node) {
 	const content = node.content
 		.map(dropUnclosedEmphasis)
 		.reduce(joinSameCode, [])
-		.map((child) =>
-			isCode(child) ? delimitCode(child) : delimitInlineCode(child),
+		.map((child, index) =>
+			isCode(child) ? delimitCode(child, index) : delimitInlineCode(child),
 		);
 	return { ...node, content };
 }
 
-function delimitCode(node) {
+function delimitCode(node, index) {
 	const code = node.text.trim() || node.text;
+	const runs = code.match(/`+/g) ?? [];
+	const fence = '`'.repeat(Math.max(0, ...runs.map((run) => run.length)) + 1);
+	const pad = /^`|`$/.test(code) ? ' ' : '';
+	// The serializer merges neighbours whose code marks have equal attrs.
+	const attrs = { delimited: `code-${index}` };
 	return {
 		...node,
-		text: node.text.replace(code, () => `\`${code}\``),
+		text: node.text.replace(code, () => fence + pad + code + pad + fence),
 		marks: node.marks.map((mark) =>
-			mark.type === 'code' ? { ...mark, attrs: { delimited: true } } : mark,
+			mark.type === 'code' ? { ...mark, attrs } : mark,
 		),
 	};
 }
 
 // Markdown does not close `**` between a backtick and a letter: "**`Item`**s" shows its asterisks.
 function dropUnclosedEmphasis(node, index, siblings) {
-	if (!isCode(node) || hasMark(node, 'link')) return node;
-	const touchesLetter = (neighbour, type, edge) =>
-		neighbour?.type === 'text' &&
-		!isCode(neighbour) &&
-		!hasMark(neighbour, type) &&
-		edge.test(neighbour.text);
+	if (!isCode(node)) return node;
+	const touching = [
+		/^\S/.test(node.text) &&
+			letterBeside(node, siblings[index - 1], /[\p{L}\p{N}]$/u),
+		/\S$/.test(node.text) &&
+			letterBeside(node, siblings[index + 1], /^[\p{L}\p{N}]/u),
+	].filter(Boolean);
 	const marks = node.marks.filter(
 		({ type }) =>
 			!EMPHASIS.includes(type) ||
-			!(
-				touchesLetter(siblings[index - 1], type, /[\p{L}\p{N}]$/u) ||
-				touchesLetter(siblings[index + 1], type, /^[\p{L}\p{N}]/u)
-			),
+			touching.every((neighbour) => hasMark(neighbour, type)),
 	);
 	return { ...node, marks };
+}
+
+/** The neighbour, if no `[`, `)` or `<u>` separates its letter from the code. */
+function letterBeside(code, neighbour, edge) {
+	const link = (node) =>
+		JSON.stringify(node.marks?.find(({ type }) => type === 'link'));
+	const touches =
+		neighbour?.type === 'text' &&
+		edge.test(neighbour.text) &&
+		!isCode(neighbour) &&
+		!hasMark(neighbour, 'underline') &&
+		link(neighbour) === link(code);
+	return touches ? neighbour : null;
 }
 
 function joinSameCode(nodes, node) {

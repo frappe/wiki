@@ -36,6 +36,10 @@ for (const markdown of [
 	'`a` `b`',
 	'a ` ` b',
 	'[**`Item`**](https://example.com)s',
+	'**`a`**[b](https://example.com)',
+	'[`a`](https://example.com)[`b` c](https://example.org)',
+	'`a`**`b` c**',
+	'``a`b`` and `` `c` ``',
 ]) {
 	test(`${markdown} survives a round trip through the editor`, () => {
 		const [paragraph] = manager.parse(markdown).content;
@@ -54,4 +58,11 @@ test('bold is dropped from code that touches a letter', () => {
 	assert.equal(serialize([bold, text('s here')]), '`Item`s here');
 	assert.equal(serialize([text('an'), bold, code]), 'an`Item()`');
 	assert.equal(serialize([bold, text(' here')]), '**`Item`** here');
+
+	const link = { type: 'link', attrs: { href: 'https://example.com' } };
+	const linked = (node) => ({ ...node, marks: [link, ...(node.marks ?? [])] });
+	assert.equal(
+		serialize([linked(bold), linked(text('s'))]),
+		'[`Item`s](https://example.com)',
+	);
 });
