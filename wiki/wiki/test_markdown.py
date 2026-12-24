@@ -722,6 +722,12 @@ class TestInternalLinkRendering(unittest.TestCase):
 			render_markdown('[Setup](wiki:a1b2 "Guide")'),
 		)
 
+	def test_internal_link_in_an_html_table_carries_the_key(self):
+		table = '<table>\n<tr>\n<td><p><a href="wiki:a1b2" title="Guide">Setup</a></p></td>\n</tr>\n</table>'
+		link = '<a data-wiki-link="a1b2" title="Guide">Setup</a>'
+		self.assertIn(link, render_markdown(table))
+		self.assertIn(link, render_markdown(f":::note\n{table}\n:::"))
+
 	def test_external_links_are_untouched(self):
 		self.assertIn(
 			'<a href="https://wiki.example.com">x</a>', render_markdown("[x](https://wiki.example.com)")

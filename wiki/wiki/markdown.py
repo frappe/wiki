@@ -52,6 +52,7 @@ def slugify(text: str) -> str:
 
 
 WIKI_LINK_PREFIX = "wiki:"
+HTML_WIKI_LINK_PATTERN = re.compile(rf'<a href="{WIKI_LINK_PREFIX}(\w+)"')
 
 # Default titles for each callout type
 DEFAULT_TITLES = {
@@ -561,7 +562,8 @@ def _build_markdown() -> MarkdownIt:
 
 	def html_block_render(tokens, idx, options, env):
 		# Pictures with no blank line between them arrive as one HTML block.
-		content = tokens[idx].content
+		# The editor writes a table with column widths as HTML, internal links included.
+		content = HTML_WIKI_LINK_PATTERN.sub(r'<a data-wiki-link="\1"', tokens[idx].content)
 		pictures = []
 		position = 0
 		while position < len(content):
