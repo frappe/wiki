@@ -24,6 +24,9 @@ PAGE_SIZE = 20000
 INSERT_CHUNK = 1000
 INTERVALS = {"daily": "day", "weekly": "week", "monthly": "month"}
 
+# DuckDB has no error type for a file in use, only these messages: from another process, then from this one.
+FILE_IN_USE = ("lock", "different configuration", "already attached")
+
 # DuckDB refuses a read-only connection while the same process holds a read-write one to the file,
 # so threads that find the file missing create it one at a time.
 _creating = threading.Lock()
@@ -84,17 +87,18 @@ def apply_schema(db) -> None:
 
 
 def _open(read_only: bool, retries: int = 8, retry_delay: float = 0.25):
-	"""Connect to the site's analytics file, retrying while another process holds the lock.
+	"""Connect to the site's analytics file, retrying while another connection keeps it in use.
 
-	DuckDB takes a single cross-process file lock: concurrent read-only connections coexist,
-	but a read-write one is exclusive. Queries open read-only so dashboard requests don't lock
-	each other out, and both kinds retry to ride out the lock held by the ingestion job.
+	Concurrent read-only connections coexist, but a read-write one excludes them, both across
+	processes and between threads of one process. Queries open read-only so dashboard requests
+	don't lock each other out, and both kinds retry to ride out the other.
 	"""
 	for attempt in range(retries):
 		try:
 			return duckdb.connect(database_path(), read_only=read_only)
-		except duckdb.IOException as e:
-			if "lock" not in str(e).lower() or attempt == retries - 1:
+		except (duckdb.IOException, duckdb.ConnectionException, duckdb.BinderException) as e:
+			in_use = any(reason in str(e).lower() for reason in FILE_IN_USE)
+			if not in_use or attempt == retries - 1:
 				raise
 			time.sleep(retry_delay)
 
@@ -103,7 +107,8 @@ class writer:
 	"""Read-write connection with the schema in place."""
 
 	def __enter__(self):
-		self.db = _open(read_only=False)
+		# Overlapping readers can keep the file in use for seconds, and ingestion can outwait them.
+		self.db = _open(read_only=False, retries=40)
 		apply_schema(self.db)
 		return self.db
 
