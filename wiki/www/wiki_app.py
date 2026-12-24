@@ -8,7 +8,7 @@ from wiki.api import get_user_info
 from wiki.api.og_image import cards_supported
 from wiki.telemetry import capture, default_properties
 from wiki.translation import get_translation_version
-from wiki.utils import get_asset_hash
+from wiki.utils import NO_RATE_LIMIT, get_asset_hash
 
 no_cache = 1
 sitemap = 0
@@ -30,7 +30,7 @@ def get_context():
 	return context
 
 
-@frappe.whitelist(methods=["POST"], allow_guest=True)
+@frappe.whitelist(methods=["POST"], allow_guest=True, **NO_RATE_LIMIT)  # nosemgrep: guest-whitelisted-method
 def get_context_for_dev():
 	if not frappe.conf.developer_mode:
 		frappe.throw(frappe._("This method is only meant for developer mode"))

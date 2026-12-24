@@ -2,9 +2,13 @@ import json
 import os
 import re
 from functools import lru_cache
+from inspect import signature
 
 import frappe
 from frappe.core.doctype.file.utils import get_content_hash
+
+# Frappe v17 requires rate_limit=None on an unlimited guest method. Before v15.131.0 and v16.66.0 it is a TypeError.
+NO_RATE_LIMIT = {"rate_limit": None} if "rate_limit" in signature(frappe.whitelist).parameters else {}
 
 # Baked-in `lucide-hash` markup, used when the icon isn't in the generated table
 # AND `lucide-hash` itself is somehow absent (missing/empty JSON at runtime). This

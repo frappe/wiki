@@ -467,7 +467,7 @@ def warm_og_image(name: str) -> None:
 		pass
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(key="route", limit=60, seconds=60 * 60, ip_based=True)
 def og_image(route: str, v: str | None = None):
 	"""Serve the generated OG card for the page at ``route``.

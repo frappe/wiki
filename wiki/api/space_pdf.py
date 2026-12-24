@@ -15,6 +15,7 @@ import os
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 from frappe.utils import format_datetime
 from frappe.utils.print_utils import get_print
 
@@ -152,6 +153,8 @@ def build_space_pdf(space: str) -> None:
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
+# The reader polls every 2 seconds, so this covers 20 readers waiting behind one IP.
+@rate_limit(limit=600, seconds=60)
 def download_space_pdf(space: str):
 	"""The space's PDF when it is ready. Otherwise queue a build and answer 202."""
 	space_doc = frappe.get_cached_doc("Wiki Space", space)

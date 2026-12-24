@@ -3,10 +3,10 @@ from frappe import _
 from frappe.query_builder import Case
 from frappe.utils.nestedset import get_descendants_of
 
-from wiki.utils import see_latest_rows_after_lock_wait
+from wiki.utils import NO_RATE_LIMIT, see_latest_rows_after_lock_wait
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"], **NO_RATE_LIMIT)  # nosemgrep: guest-whitelisted-method
 def get_sync_sha(space: str) -> str | None:
 	"""The commit a git-synced space last synced, for reader pages that reload after a sync.
 

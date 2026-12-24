@@ -3,6 +3,8 @@ import os
 import frappe
 from frappe.translate import get_all_languages, get_all_translations
 
+from wiki.utils import NO_RATE_LIMIT
+
 CONVERTIBLE_IMAGE_EXTENSIONS = (".png", ".jpeg", ".jpg")
 
 
@@ -52,7 +54,7 @@ def get_user_info() -> dict:
 	}
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"], **NO_RATE_LIMIT)  # nosemgrep: guest-whitelisted-method
 def get_translations(lang: str | None = None):
 	if lang not in get_all_languages():
 		lang = frappe.local.lang
