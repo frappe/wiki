@@ -1,6 +1,6 @@
 const EMPHASIS = ['bold', 'italic', 'strike'];
 
-export const CODE_PATTERN = /(?<!`)`([^`]+)`(?!`)/g;
+const CODE_PATTERN = /(?<!`)`([^`]+)`(?!`)/g;
 
 const OPEN_CODE = /(?<![\p{L}\p{N}`])`[^`]*$/u;
 
@@ -11,6 +11,9 @@ const isCode = (node) => node?.type === 'text' && hasMark(node, 'code');
 
 /** Inline code that can also carry a link, bold, italic or strike. */
 export const inlineCode = {
+	// After bold, italic and strike: `<strong><code>`, and their paste rules see the backticks.
+	priority: 50,
+
 	// Code inside `<u>` does not come back from markdown.
 	excludes: 'code underline',
 
@@ -18,9 +21,6 @@ export const inlineCode = {
 		const text = helpers.renderChildren(node.content);
 		return node.attrs?.delimited ? text : `\`${text}\``;
 	},
-
-	// WikiStarterKit adds this rule, so that it runs after the emphasis rules.
-	addPasteRules: () => [],
 };
 
 /** Keeps a mark's `**`, `_` or `~~` shortcuts away from inline code such as `*.py`. */
@@ -42,12 +42,11 @@ export const skipInlineCode = {
 export function skipOpenCode(rule) {
 	const { handler } = rule;
 	rule.handler = (props) => {
-		const { match } = props;
-		const closing =
-			match[0].length -
-			match[0].lastIndexOf(match.at(-1)) -
-			match.at(-1).length;
-		if (!OPEN_CODE.test(match.input.slice(0, match.input.length - closing)))
+		const { state, range, match } = props;
+		const open = match.input.search(OPEN_CODE);
+		const start = range.from + open - match.index;
+		const { code } = state.schema.marks;
+		if (open < 0 || state.doc.rangeHasMark(start, start + 1, code))
 			handler(props);
 	};
 	return rule;
@@ -130,10 +129,12 @@ function dropUnclosedEmphasis(node, index, siblings) {
 		/(\S|^\s+)$/.test(node.text) &&
 			letterBeside(node, siblings[index + 1], /^[^\s\p{P}\p{S}]/u),
 	].filter(Boolean);
+	// The editor's markdown parser misreads `**` around code such as `C:\`.
+	const misread = node.text.endsWith('\\');
 	const marks = node.marks.filter(
 		({ type }) =>
 			!EMPHASIS.includes(type) ||
-			touching.every((neighbour) => hasMark(neighbour, type)),
+			(!misread && touching.every((neighbour) => hasMark(neighbour, type))),
 	);
 	return { ...node, marks };
 }

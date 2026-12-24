@@ -61,6 +61,7 @@ test('bold is dropped from code that touches a letter', () => {
 	assert.equal(serialize([text('😀'), bold]), '😀`Item`');
 	assert.equal(serialize([text('a'), { ...bold, text: ' ' }]), 'a` `');
 	assert.equal(serialize([bold, text(' here')]), '**`Item`** here');
+	assert.equal(serialize([{ ...bold, text: 'C:\\' }]), '`C:\\`');
 
 	const link = { type: 'link', attrs: { href: 'https://example.com' } };
 	const linked = (node) => ({ ...node, marks: [link, ...(node.marks ?? [])] });

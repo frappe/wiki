@@ -1,6 +1,5 @@
-import { markPasteRule } from '@tiptap/core';
 import { StarterKit } from '@tiptap/starter-kit';
-import { CODE_PATTERN, inlineCode, skipInlineCode } from './inline-code.js';
+import { inlineCode, skipInlineCode } from './inline-code.js';
 
 const OVERRIDES = {
 	code: inlineCode,
@@ -11,25 +10,13 @@ const OVERRIDES = {
 
 const WikiStarterKit = StarterKit.extend({
 	addExtensions() {
-		const extensions = StarterKit.config.addExtensions
+		return StarterKit.config.addExtensions
 			.call(this)
 			.map((extension) =>
 				extension.name in OVERRIDES
 					? extension.extend(OVERRIDES[extension.name])
 					: extension,
 			);
-		// The last mark is the innermost one: `<strong><code>`, as in the reader.
-		return extensions.sort((a, b) => (a.name === 'code') - (b.name === 'code'));
-	},
-
-	// Paste rules run last to first, so this one runs after the emphasis rules.
-	addPasteRules() {
-		return [
-			markPasteRule({
-				find: CODE_PATTERN,
-				type: this.editor.schema.marks.code,
-			}),
-		];
 	},
 });
 

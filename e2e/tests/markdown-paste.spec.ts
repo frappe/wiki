@@ -113,15 +113,16 @@ test.describe('Markdown Paste (#609)', () => {
 		await editor.click();
 
 		await page.keyboard.type(
-			'Use `*.py` or `f(_a, _b)` of _`user_id`_ and `[x](https://y.com)` ',
+			'Use `*.py` or `f(_a, _b)` of _`user_id`_ and `[x](https://y.com)` or [`get_doc`](https://y.com) ',
 		);
 		await expect(editor.locator('code')).toHaveText([
 			'*.py',
 			'f(_a, _b)',
 			'user_id',
 			'[x](https://y.com)',
+			'get_doc',
 		]);
-		await expect(editor.locator('a')).toHaveCount(0);
+		await expect(editor.locator('a')).toHaveText('get_doc');
 
 		await pasteIntoEditor(page, '__init__', '<code>__init__</code>');
 		await expect(editor.locator('code').last()).toHaveText('__init__');
@@ -141,6 +142,10 @@ test.describe('Markdown Paste (#609)', () => {
 
 		await page.keyboard.type(' it`s a **big** win');
 		await expect(editor.locator('strong')).toHaveText('big');
+
+		await pasteIntoEditor(page, 'Run ``a + `b`` ');
+		await page.keyboard.type('or **run**');
+		await expect(editor.locator('strong')).toHaveText(['big', 'run']);
 	});
 
 	test('pasted inline code keeps its link and bold', async ({ page, wiki }) => {

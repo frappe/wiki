@@ -8,6 +8,7 @@
 import { Extension, InputRule, getMarkRange } from '@tiptap/core';
 import { PluginKey, TextSelection } from '@tiptap/pm/state';
 import Suggestion from '@tiptap/suggestion';
+import { skipOpenCode } from './inline-code.js';
 
 export const WIKI_LINK_PREFIX = 'wiki:';
 
@@ -209,7 +210,7 @@ export const PageLinks = Extension.create({
 					insertPageLink(chain(), state.doc, range, page);
 				},
 			}),
-		];
+		].map(skipOpenCode);
 	},
 
 	addProseMirrorPlugins() {

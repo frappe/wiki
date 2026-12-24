@@ -196,21 +196,22 @@ export const WikiLink = Mark.create({
 	// `[text](url)` typed by hand. Not after `!` (an image) or `[` (a page link).
 	addInputRules() {
 		return [
-			skipOpenCode(
-				new InputRule({
-					find: /(?:^|[^![])\[([^[\]\n]+)\]\(([^()\s]+)\)$/,
-					handler: ({ state, range, match }) => {
-						const [whole, text, href] = match;
-						if (isUnsafeHref(href)) return null;
-						const from = range.from + whole.indexOf('[');
-						const link = this.type.create({ href });
-						state.tr
-							.replaceWith(from, range.to, state.schema.text(text, [link]))
-							.removeStoredMark(this.type);
-					},
-				}),
-			),
-		];
+			new InputRule({
+				find: /(?:^|[^![])\[([^[\]\n]+)\]\(([^()\s]+)\)$/,
+				handler: ({ state, range, match }) => {
+					const [whole, text, href] = match;
+					if (isUnsafeHref(href)) return null;
+					const from = range.from + whole.indexOf('[');
+					const to = from + text.length;
+					const marks = state.doc.resolve(range.to).marks();
+					state.tr
+						.delete(to + 1, range.to)
+						.delete(from, from + 1)
+						.addMark(from, to, this.type.create({ href }))
+						.setStoredMarks(this.type.removeFromSet(marks));
+				},
+			}),
+		].map(skipOpenCode);
 	},
 
 	addProseMirrorPlugins() {
