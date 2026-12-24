@@ -76,6 +76,8 @@ A code block shows line numbers. Hold the pointer on the block to see the langua
 
 Click **Table** in the toolbar and pick a size, or type `/table` for a 3 by 3 table with a header row. When the cursor is in a table, a menu shows controls for rows, columns and cells.
 
+To change the width of a column, drag its border. The published table fills the width of the page, so its columns can be wider or narrower there than in the editor. On a phone, all columns have the same width. A table with changed widths is saved as HTML, not as a Markdown table.
+
 ## Spacing
 
 Press `Enter` for a new paragraph. Empty paragraphs stay on the published page as blank space. Press `Shift` + `Enter` for a line break in the same paragraph.

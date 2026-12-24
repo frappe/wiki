@@ -41,7 +41,7 @@
 <script setup>
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Paragraph } from '@tiptap/extension-paragraph';
-import { TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
+import { TableRow } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
 import { Selection } from '@tiptap/pm/state';
 import { onKeyStroke, useEventListener } from '@vueuse/core';
@@ -108,7 +108,11 @@ import {
 	SlashCommands,
 	filterCommands,
 } from './tiptap-extensions/slash-commands.js';
-import { WikiTable } from './tiptap-extensions/table-extension.js';
+import {
+	WikiTable,
+	WikiTableCell,
+	WikiTableHeader,
+} from './tiptap-extensions/table-extension.js';
 import { WikiUnderline } from './tiptap-extensions/underline-extension.js';
 import { uploadErrorMessage } from './tiptap-extensions/upload-error.js';
 import { VideoBlock } from './tiptap-extensions/video-block.js';
@@ -807,8 +811,8 @@ const editor = useEditor({
 			renderWrapper: true,
 		}),
 		TableRow,
-		TableCell,
-		TableHeader,
+		WikiTableCell,
+		WikiTableHeader,
 		TaskList,
 		TaskItem.configure({
 			nested: true,

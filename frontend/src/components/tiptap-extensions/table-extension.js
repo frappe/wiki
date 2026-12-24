@@ -1,5 +1,10 @@
 import { Extension } from '@tiptap/core';
-import { Table, renderTableToMarkdown } from '@tiptap/extension-table';
+import {
+	Table,
+	TableCell,
+	TableHeader,
+	renderTableToMarkdown,
+} from '@tiptap/extension-table';
 import { Marked } from 'marked-tiptap';
 
 import { WIKI_MARKED_OPTIONS } from './wiki-markdown.js';
@@ -54,7 +59,8 @@ const HtmlTable = Extension.create({
  *   keep raw pipes: both parsers already read them as one cell, and the
  *   server renderer would show an escaped one with its backslash.
  * - A table that a pipe table cannot hold (a list or other block in a cell,
- *   merged cells) is written as HTML instead of being flattened.
+ *   merged cells, resized columns) is written as HTML instead of being
+ *   flattened.
  */
 export const WikiTable = Table.extend({
 	addExtensions() {
@@ -75,33 +81,80 @@ export const WikiTable = Table.extend({
 	},
 });
 
+// Tiptap guesses a missing `colwidth` from `<col>`, and gets it wrong for merged
+// cells, nested tables and percentages. The next save would store that guess.
+const cellWidthFromAttribute = {
+	addAttributes() {
+		return {
+			...this.parent?.(),
+			colwidth: {
+				default: null,
+				parseHTML: (element) =>
+					element
+						.getAttribute('colwidth')
+						?.split(',')
+						.map((width) => Number.parseInt(width, 10)) ?? null,
+			},
+		};
+	},
+};
+
+export const WikiTableCell = TableCell.extend(cellWidthFromAttribute);
+export const WikiTableHeader = TableHeader.extend(cellWidthFromAttribute);
+
 function needsHtml(table) {
 	return (table.content ?? []).some((row) =>
 		(row.content ?? []).some(
 			(cell) =>
 				cell.attrs?.colspan > 1 ||
 				cell.attrs?.rowspan > 1 ||
+				hasWidth(cell) ||
 				(cell.content ?? []).some((child) => child.type !== 'paragraph'),
 		),
 	);
+}
+
+function hasWidth(cell) {
+	return (cell.attrs?.colwidth ?? []).some((width) => width > 0);
+}
+
+// The reader takes the widths from here. The first row crosses every column,
+// and it is the row the editor sizes the table from.
+function renderColgroup(table) {
+	const firstRow = table.content?.[0]?.content ?? [];
+	if (!firstRow.some(hasWidth)) return '';
+	const cols = firstRow.flatMap((cell) =>
+		Array.from({ length: cell.attrs?.colspan ?? 1 }, (_, index) => {
+			const width = cell.attrs?.colwidth?.[index];
+			return width > 0 ? `<col width="${width}">` : '<col>';
+		}),
+	);
+	return `<colgroup>${cols.join('')}</colgroup>\n`;
+}
+
+function renderCellAttributes({ attrs = {} }) {
+	const names = ['colspan', 'rowspan'].filter((name) => attrs[name] > 1);
+	const values = names.map((name) => ` ${name}="${attrs[name]}"`);
+	if (hasWidth({ attrs })) {
+		const widths = attrs.colwidth.map((width) => (width > 0 ? width : 0));
+		values.push(` colwidth="${widths.join(',')}"`);
+	}
+	if (attrs.align) values.push(` style="text-align: ${attrs.align}"`);
+	return values.join('');
 }
 
 function renderTableToHtml(table, helpers) {
 	const rows = (table.content ?? []).map((row) => {
 		const cells = (row.content ?? []).map((cell) => {
 			const tag = cell.type === 'tableHeader' ? 'th' : 'td';
-			const span = ['colspan', 'rowspan']
-				.filter((name) => cell.attrs?.[name] > 1)
-				.map((name) => ` ${name}="${cell.attrs[name]}"`)
-				.join('');
 			const blocks = (cell.content ?? []).map((child) =>
 				renderBlockToHtml(child, helpers),
 			);
-			return `<${tag}${span}>${blocks.join('\n')}</${tag}>`;
+			return `<${tag}${renderCellAttributes(cell)}>${blocks.join('\n')}</${tag}>`;
 		});
 		return `<tr>\n${cells.join('\n')}\n</tr>`;
 	});
-	return `<table>\n${rows.join('\n')}\n</table>`;
+	return `<table>\n${renderColgroup(table)}${rows.join('\n')}\n</table>`;
 }
 
 // Paragraphs are parsed inline: a cell that only says `-` would otherwise
