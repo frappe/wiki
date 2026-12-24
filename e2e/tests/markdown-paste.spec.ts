@@ -100,4 +100,23 @@ test.describe('Markdown Paste (#609)', () => {
 		expect(result.html).toContain('<strong>rich bold</strong>');
 		expect(result.html).not.toContain('not markdown');
 	});
+
+	test('inline code keeps its asterisks and underscores when typed or pasted', async ({
+		page,
+		wiki,
+	}) => {
+		const editor = await createDraftAndOpenEditor(
+			page,
+			await wiki.space(),
+			`code-markers-${Date.now()}`,
+		);
+		await editor.click();
+
+		await page.keyboard.type('Use `*.py` or `*.js` and `_id` of user_id ');
+		await expect(editor.locator('code')).toHaveText(['*.py', '*.js', '_id']);
+
+		await pasteIntoEditor(page, '__init__', '<code>__init__</code>');
+		await expect(editor.locator('code').last()).toHaveText('__init__');
+		await expect(editor.locator('em, strong')).toHaveCount(0);
+	});
 });

@@ -25,9 +25,8 @@ for (const markdown of [
 	});
 }
 
-test('inline code can carry a link and formatting, but not underline', () => {
+test('the editor schema keeps bold and italic input rules out of inline code', () => {
 	const { marks } = getSchema(extensions);
-	for (const name of ['link', 'bold', 'italic', 'strike'])
-		assert.equal(marks.code.excludes(marks[name]), false, name);
-	assert.equal(marks.code.excludes(marks.underline), true);
+	for (const name of ['link', 'bold', 'italic', 'strike', 'underline'])
+		assert.equal(marks.code.excludes(marks[name]), true, name);
 });

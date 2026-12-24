@@ -1,10 +1,23 @@
 import { StarterKit } from '@tiptap/starter-kit';
 
 const CODE_MARK = {
-	// Tiptap's default drops links and bold from code read as HTML; code inside `<u>` cannot be read back from markdown.
-	excludes: 'code underline',
 	// Keeps code the innermost mark, or italic code is saved with its asterisks inside the backticks.
 	priority: 50,
+
+	// The bold and italic input rules skip code only while it excludes them, so the editor keeps Tiptap's default.
+	excludes() {
+		return this.options.keepsOuterMarks ? 'code underline' : '_';
+	},
+
+	parseHTML() {
+		return [
+			// A mark on part of the code would be saved as markdown inside the backticks.
+			...(this.options.keepsOuterMarks
+				? [{ tag: 'code :not(br, img)', skip: true, priority: 60 }]
+				: []),
+			{ tag: 'code' },
+		];
+	},
 };
 
 const WikiStarterKit = StarterKit.extend({
