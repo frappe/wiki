@@ -242,15 +242,15 @@ test.describe('Editor tables (#872)', () => {
 		await page.mouse.up();
 
 		const col = page.locator('.ProseMirror col').first();
-		await expect(col).toHaveAttribute('style', /^width: \d+px/);
-		const width = await col.getAttribute('style');
+		await expect(col).toHaveAttribute('style', /(^| )width: \d+px/);
+		const width = await col.evaluate((element) => element.style.width);
 
 		await saveEditor(page);
 		await expect(page.getByText('Unsaved changes')).toHaveCount(0, {
 			timeout: 10000,
 		});
 		await openEditor(page, url);
-		await expect(col).toHaveAttribute('style', width as string);
+		await expect(col).toHaveJSProperty('style.width', width);
 	});
 
 	test('the published page keeps column widths and fits a wide table', async ({
