@@ -12,6 +12,7 @@ import {
 	tagDataImagesInJSON,
 	tagDataImagesInSlice,
 } from './paste-data-images.js';
+import { WikiUnderline } from './underline-extension.js';
 import { wikiStarterKit } from './wiki-starterkit.js';
 
 /**
@@ -56,6 +57,7 @@ function buildExtensions() {
 	return [
 		...baseExtensions.filter((extension) => extension.name !== 'image'),
 		ImageSchemaOnly,
+		WikiUnderline,
 	];
 }
 

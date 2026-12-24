@@ -1,4 +1,24 @@
 import { StarterKit } from '@tiptap/starter-kit';
+import { inlineCode, skipInlineCode } from './inline-code.js';
+
+const OVERRIDES = {
+	code: inlineCode,
+	bold: skipInlineCode,
+	italic: skipInlineCode,
+	strike: skipInlineCode,
+};
+
+const WikiStarterKit = StarterKit.extend({
+	addExtensions() {
+		return StarterKit.config.addExtensions
+			.call(this)
+			.map((extension) =>
+				extension.name in OVERRIDES
+					? extension.extend(OVERRIDES[extension.name])
+					: extension,
+			);
+	},
+});
 
 /**
  * StarterKit configuration for the wiki editor (WikiEditor.vue), kept apart so
@@ -17,7 +37,7 @@ import { StarterKit } from '@tiptap/starter-kit';
  *   paragraph node (WikiEditor swaps in WikiParagraph for blank-line support).
  */
 export function wikiStarterKit({ paragraph = true } = {}) {
-	return StarterKit.configure({
+	return WikiStarterKit.configure({
 		codeBlock: false,
 		link: false,
 		underline: false,

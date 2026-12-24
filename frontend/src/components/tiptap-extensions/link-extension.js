@@ -1,5 +1,6 @@
 import { InputRule, Mark, getMarkRange, mergeAttributes } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { skipOpenCode } from './inline-code.js';
 import { isUnsafeHref } from './link-href.js';
 
 /**
@@ -201,13 +202,16 @@ export const WikiLink = Mark.create({
 					const [whole, text, href] = match;
 					if (isUnsafeHref(href)) return null;
 					const from = range.from + whole.indexOf('[');
-					const link = this.type.create({ href });
+					const to = from + text.length;
+					const marks = state.doc.resolve(range.to).marks();
 					state.tr
-						.replaceWith(from, range.to, state.schema.text(text, [link]))
-						.removeStoredMark(this.type);
+						.delete(to + 1, range.to)
+						.delete(from, from + 1)
+						.addMark(from, to, this.type.create({ href }))
+						.setStoredMarks(this.type.removeFromSet(marks));
 				},
 			}),
-		];
+		].map(skipOpenCode);
 	},
 
 	addProseMirrorPlugins() {
