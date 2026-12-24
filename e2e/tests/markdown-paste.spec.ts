@@ -113,13 +113,15 @@ test.describe('Markdown Paste (#609)', () => {
 		await editor.click();
 
 		await page.keyboard.type(
-			'Use `*.py` or `*.js` and `f(_a, _b)` of user_id ',
+			'Use `*.py` or `f(_a, _b)` of _`user_id`_ and `[x](https://y.com)` ',
 		);
 		await expect(editor.locator('code')).toHaveText([
 			'*.py',
-			'*.js',
 			'f(_a, _b)',
+			'user_id',
+			'[x](https://y.com)',
 		]);
+		await expect(editor.locator('a')).toHaveCount(0);
 
 		await pasteIntoEditor(page, '__init__', '<code>__init__</code>');
 		await expect(editor.locator('code').last()).toHaveText('__init__');

@@ -2,7 +2,7 @@ const EMPHASIS = ['bold', 'italic', 'strike'];
 
 export const CODE_PATTERN = /(?<!`)`([^`]+)`(?!`)/g;
 
-const OPEN_CODE = /(?<![\w`])`[^`]+$/;
+const OPEN_CODE = /(?<![\p{L}\p{N}`])`[^`]*$/u;
 
 const hasMark = (node, type) =>
 	(node?.marks ?? []).some((mark) => mark.type === type);
@@ -38,11 +38,17 @@ export const skipInlineCode = {
 	},
 };
 
-function skipOpenCode(rule) {
+/** Leaves typed markers alone while the code around them is not closed yet. */
+export function skipOpenCode(rule) {
 	const { handler } = rule;
 	rule.handler = (props) => {
-		const { input, index } = props.match;
-		if (!OPEN_CODE.test(input.slice(0, index))) handler(props);
+		const { match } = props;
+		const closing =
+			match[0].length -
+			match[0].lastIndexOf(match.at(-1)) -
+			match.at(-1).length;
+		if (!OPEN_CODE.test(match.input.slice(0, match.input.length - closing)))
+			handler(props);
 	};
 	return rule;
 }
@@ -112,12 +118,15 @@ function delimitCode(node, index) {
 	};
 }
 
+// The editor's markdown parser also misreads `**` after an emoji, hence the last range.
+const LETTER_BEFORE = /([^\s\p{P}\p{S}]|[\u{10000}-\u{10FFFF}])$/u;
+
 // Markdown does not close `**` between a backtick and a letter: "**`Item`**s" shows its asterisks.
 function dropUnclosedEmphasis(node, index, siblings) {
 	if (!isCode(node)) return node;
 	const touching = [
 		/^(\S|\s+$)/.test(node.text) &&
-			letterBeside(node, siblings[index - 1], /[^\s\p{P}\p{S}]$/u),
+			letterBeside(node, siblings[index - 1], LETTER_BEFORE),
 		/(\S|^\s+)$/.test(node.text) &&
 			letterBeside(node, siblings[index + 1], /^[^\s\p{P}\p{S}]/u),
 	].filter(Boolean);
@@ -148,7 +157,7 @@ function joinSameCode(nodes, node) {
 		isCode(node) &&
 		isCode(previous) &&
 		JSON.stringify(previous.marks) === JSON.stringify(node.marks);
-	return same
-		? [...nodes.slice(0, -1), { ...node, text: previous.text + node.text }]
-		: [...nodes, node];
+	if (same) nodes.pop();
+	nodes.push(same ? { ...node, text: previous.text + node.text } : node);
+	return nodes;
 }
