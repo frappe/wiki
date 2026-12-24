@@ -10,6 +10,7 @@ rollup table, an extra index and a response cache to stay usable.
 """
 
 import os
+import threading
 import time
 from datetime import date, datetime
 
@@ -22,6 +23,10 @@ FIELDS = ["name", "creation", "path", "referrer", "visitor_id"]
 PAGE_SIZE = 20000
 INSERT_CHUNK = 1000
 INTERVALS = {"daily": "day", "weekly": "week", "monthly": "month"}
+
+# DuckDB refuses a read-only connection while the same process holds a read-write one to the file,
+# so threads that find the file missing create it one at a time.
+_creating = threading.Lock()
 
 
 def database_path() -> str:
@@ -111,9 +116,10 @@ class reader:
 	DuckDB cannot open a missing database read-only."""
 
 	def __enter__(self):
-		if not os.path.exists(database_path()):
-			with writer():
-				pass
+		with _creating:
+			if not os.path.exists(database_path()):
+				with writer():
+					pass
 		self.db = _open(read_only=True)
 		return self.db
 
