@@ -117,6 +117,27 @@ test.describe('Markdown Paste (#609)', () => {
 
 		await pasteIntoEditor(page, '__init__', '<code>__init__</code>');
 		await expect(editor.locator('code').last()).toHaveText('__init__');
+
+		await pasteIntoEditor(page, '', '<div>`f(a, **kw)` or `g(b, **kw)`</div>');
+		await expect(editor.locator('code').last()).toHaveText('g(b, **kw)');
 		await expect(editor.locator('em, strong')).toHaveCount(0);
+	});
+
+	test('pasting markdown with linked or bold inline code inserts it', async ({
+		page,
+		wiki,
+	}) => {
+		const editor = await createDraftAndOpenEditor(
+			page,
+			await wiki.space(),
+			`linked-code-${Date.now()}`,
+		);
+		await editor.click();
+
+		await pasteIntoEditor(
+			page,
+			'[`linked`](https://example.com), **`bold`** and <b><code>html</code></b>',
+		);
+		await expect(editor.locator('code')).toHaveText(['linked', 'bold', 'html']);
 	});
 });

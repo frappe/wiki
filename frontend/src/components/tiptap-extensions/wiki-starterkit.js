@@ -1,9 +1,9 @@
 import { StarterKit } from '@tiptap/starter-kit';
 
-const CODE_MARK = {
-	// Keeps code the innermost mark, or italic code is saved with its asterisks inside the backticks.
-	priority: 50,
+const FORMATTING_IN_CODE =
+	'code :is(a, b, strong, i, em, s, del, strike, u, span)';
 
+const CODE_MARK = {
 	// The bold and italic input rules skip code only while it excludes them, so the editor keeps Tiptap's default.
 	excludes() {
 		return this.options.keepsOuterMarks ? 'code underline' : '_';
@@ -13,7 +13,7 @@ const CODE_MARK = {
 		return [
 			// A mark on part of the code would be saved as markdown inside the backticks.
 			...(this.options.keepsOuterMarks
-				? [{ tag: 'code :not(br, img)', skip: true, priority: 60 }]
+				? [{ tag: FORMATTING_IN_CODE, skip: true, priority: 60 }]
 				: []),
 			{ tag: 'code' },
 		];
@@ -22,11 +22,13 @@ const CODE_MARK = {
 
 const WikiStarterKit = StarterKit.extend({
 	addExtensions() {
-		return StarterKit.config.addExtensions
-			.call(this)
-			.map((extension) =>
-				extension.name === 'code' ? extension.extend(CODE_MARK) : extension,
-			);
+		const extensions = StarterKit.config.addExtensions.call(this);
+		const code = extensions.find((extension) => extension.name === 'code');
+		// Last keeps code the innermost mark. A low priority would too, but it runs the bold paste rule before the code one.
+		return [
+			...extensions.filter((extension) => extension !== code),
+			code.extend(CODE_MARK),
+		];
 	},
 });
 
