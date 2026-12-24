@@ -1,4 +1,26 @@
 import { StarterKit } from '@tiptap/starter-kit';
+import { inlineCode, skipInlineCode } from './inline-code.js';
+
+const OVERRIDES = {
+	code: inlineCode,
+	bold: skipInlineCode,
+	italic: skipInlineCode,
+	strike: skipInlineCode,
+};
+
+const WikiStarterKit = StarterKit.extend({
+	addExtensions() {
+		const extensions = StarterKit.config.addExtensions
+			.call(this)
+			.map((extension) =>
+				extension.name in OVERRIDES
+					? extension.extend(OVERRIDES[extension.name])
+					: extension,
+			);
+		// Paste rules run last to first, and code must claim `a * b * c` before italic does.
+		return extensions.sort((a, b) => (a.name === 'code') - (b.name === 'code'));
+	},
+});
 
 /**
  * StarterKit configuration for the wiki editor (WikiEditor.vue), kept apart so
@@ -17,7 +39,7 @@ import { StarterKit } from '@tiptap/starter-kit';
  *   paragraph node (WikiEditor swaps in WikiParagraph for blank-line support).
  */
 export function wikiStarterKit({ paragraph = true } = {}) {
-	return StarterKit.configure({
+	return WikiStarterKit.configure({
 		codeBlock: false,
 		link: false,
 		underline: false,

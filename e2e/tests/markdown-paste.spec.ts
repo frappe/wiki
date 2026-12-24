@@ -100,4 +100,44 @@ test.describe('Markdown Paste (#609)', () => {
 		expect(result.html).toContain('<strong>rich bold</strong>');
 		expect(result.html).not.toContain('not markdown');
 	});
+
+	test('inline code keeps its asterisks and underscores when typed or pasted', async ({
+		page,
+		wiki,
+	}) => {
+		const editor = await createDraftAndOpenEditor(
+			page,
+			await wiki.space(),
+			`code-markers-${Date.now()}`,
+		);
+		await editor.click();
+
+		await page.keyboard.type('Use `*.py` or `*.js` and `_id` of user_id ');
+		await expect(editor.locator('code')).toHaveText(['*.py', '*.js', '_id']);
+
+		await pasteIntoEditor(page, '__init__', '<code>__init__</code>');
+		await expect(editor.locator('code').last()).toHaveText('__init__');
+
+		await pasteIntoEditor(
+			page,
+			'',
+			'<div> and `a * b * c` or `f(a, **kw)`</div>',
+		);
+		await expect(editor.locator('code').last()).toHaveText('f(a, **kw)');
+		await expect(editor.locator('code').nth(-2)).toHaveText('a * b * c');
+		await expect(editor.locator('em, strong')).toHaveCount(0);
+	});
+
+	test('pasted inline code keeps its link and bold', async ({ page, wiki }) => {
+		const editor = await createDraftAndOpenEditor(
+			page,
+			await wiki.space(),
+			`linked-code-${Date.now()}`,
+		);
+		await editor.click();
+
+		await pasteIntoEditor(page, '[`linked`](https://example.com) **`bold`** ');
+		await expect(editor.locator('a code')).toHaveText('linked');
+		await expect(editor.locator('strong code')).toHaveText('bold');
+	});
 });

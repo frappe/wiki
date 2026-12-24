@@ -1,7 +1,17 @@
 import { Markdown } from '@tiptap/markdown';
 import { Marked } from 'marked-tiptap';
+import { delimitInlineCode } from './inline-code.js';
 
 export const WIKI_MARKED_OPTIONS = { breaks: true };
+
+const WikiMarkdown = Markdown.extend({
+	onBeforeCreate() {
+		this.parent();
+		const { manager } = this.storage;
+		const serialize = manager.serialize.bind(manager);
+		manager.serialize = (doc) => serialize(delimitInlineCode(doc));
+	},
+});
 
 /**
  * The Markdown extension with a `marked` instance of its own.
@@ -12,7 +22,7 @@ export const WIKI_MARKED_OPTIONS = { breaks: true };
  * rest of the session.
  */
 export function wikiMarkdown() {
-	return Markdown.configure({
+	return WikiMarkdown.configure({
 		marked: new Marked(),
 		markedOptions: WIKI_MARKED_OPTIONS,
 	});
