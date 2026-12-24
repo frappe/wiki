@@ -253,6 +253,46 @@ test.describe('Editor tables (#872)', () => {
 		await expect(col).toHaveJSProperty('style.width', width);
 	});
 
+	test('a column width is read only from its own cells', async ({
+		page,
+		wiki,
+	}) => {
+		const merged = [
+			'<table>',
+			'<colgroup><col width="120"><col><col></colgroup>',
+			'<tr>',
+			'<th rowspan="2" colwidth="120"><p>A</p></th>',
+			'<th><p>B</p></th>',
+			'<th><p>C</p></th>',
+			'</tr>',
+			'<tr>',
+			'<td><p>b</p></td>',
+			'<td><p>c</p></td>',
+			'</tr>',
+			'</table>',
+		].join('\n');
+		const percentage =
+			'<table>\n<colgroup><col width="20%"><col></colgroup>\n<tr><td>a</td><td>b</td></tr>\n</table>';
+		const nested =
+			'<table>\n<tr><td><table><colgroup><col width="60"></colgroup><tr><td>in</td></tr></table></td><td>out</td></tr>\n</table>';
+		const space = await wiki.space({
+			pages: [
+				{ title: 'Merged Rows', content: merged },
+				{ title: 'Percentage Width', content: percentage },
+				{ title: 'Nested Table', content: nested },
+			],
+		});
+		await wiki.changeRequest(space);
+		const markdownOf = async (title: string) => {
+			await openEditor(page, space.url('page', space.page(title).name));
+			return (await roundTrip(page)).second;
+		};
+
+		expect((await markdownOf('Merged Rows')).trim()).toBe(merged);
+		expect(await markdownOf('Percentage Width')).not.toContain('width');
+		expect(await markdownOf('Nested Table')).not.toContain('width');
+	});
+
 	test('the published page keeps column widths and fits a wide table', async ({
 		page,
 		wiki,

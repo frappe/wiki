@@ -1,5 +1,10 @@
 import { Extension } from '@tiptap/core';
-import { Table, renderTableToMarkdown } from '@tiptap/extension-table';
+import {
+	Table,
+	TableCell,
+	TableHeader,
+	renderTableToMarkdown,
+} from '@tiptap/extension-table';
 import { Marked } from 'marked-tiptap';
 
 import { WIKI_MARKED_OPTIONS } from './wiki-markdown.js';
@@ -76,6 +81,27 @@ export const WikiTable = Table.extend({
 	},
 });
 
+// Tiptap guesses a missing `colwidth` from `<col>`, and gets it wrong for merged
+// cells, nested tables and percentages. The next save would store that guess.
+const cellWidthFromAttribute = {
+	addAttributes() {
+		return {
+			...this.parent?.(),
+			colwidth: {
+				default: null,
+				parseHTML: (element) =>
+					element
+						.getAttribute('colwidth')
+						?.split(',')
+						.map((width) => Number.parseInt(width, 10)) ?? null,
+			},
+		};
+	},
+};
+
+export const WikiTableCell = TableCell.extend(cellWidthFromAttribute);
+export const WikiTableHeader = TableHeader.extend(cellWidthFromAttribute);
+
 function needsHtml(table) {
 	return (table.content ?? []).some((row) =>
 		(row.content ?? []).some(
@@ -106,8 +132,6 @@ function renderColgroup(table) {
 	return `<colgroup>${cols.join('')}</colgroup>\n`;
 }
 
-// Tiptap reads `colwidth` back. Its fallback to `<col>` picks the wrong column
-// once cells are merged, so the colgroup alone is not enough.
 function renderCellAttributes({ attrs = {} }) {
 	const names = ['colspan', 'rowspan'].filter((name) => attrs[name] > 1);
 	const values = names.map((name) => ` ${name}="${attrs[name]}"`);
