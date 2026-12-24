@@ -6,6 +6,7 @@ import tempfile
 import threading
 from unittest.mock import patch
 
+import duckdb
 import frappe
 from frappe.utils import getdate
 
@@ -219,3 +220,26 @@ class TestAnalyticsStore(IntegrationTestCase):
 					thread.join()
 
 		self.assertEqual(errors, [])
+
+	def test_a_reader_waits_for_a_writer_in_the_same_process(self):
+		with store.writer() as held:
+			self._assert_opens_once_released(store.reader, held)
+
+	def test_a_writer_waits_for_a_reader_in_the_same_process(self):
+		with store.reader() as held:
+			self._assert_opens_once_released(store.writer, held)
+
+	def test_a_reader_waits_for_a_file_already_attached_in_the_same_process(self):
+		with tempfile.TemporaryDirectory() as folder:
+			path = os.path.join(folder, "analytics.duckdb")
+			with patch.object(store, "database_path", return_value=path), duckdb.connect() as held:
+				with store.writer():
+					pass
+				held.execute(f"ATTACH '{path}' AS held")
+				self._assert_opens_once_released(store.reader, held)
+
+	def _assert_opens_once_released(self, connection, held):
+		with patch.object(store.time, "sleep", side_effect=lambda _: held.close()) as wait:
+			with connection() as db:
+				db.execute(f"SELECT COUNT(*) FROM {store.DERIVED}").fetchone()
+		wait.assert_called_once()
