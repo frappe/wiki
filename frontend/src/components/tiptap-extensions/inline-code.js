@@ -2,6 +2,8 @@ const EMPHASIS = ['bold', 'italic', 'strike'];
 
 export const CODE_PATTERN = /(?<!`)`([^`]+)`(?!`)/g;
 
+const OPEN_CODE = /(?<![\w`])`[^`]+$/;
+
 const hasMark = (node, type) =>
 	(node?.marks ?? []).some((mark) => mark.type === type);
 
@@ -40,7 +42,7 @@ function skipOpenCode(rule) {
 	const { handler } = rule;
 	rule.handler = (props) => {
 		const { input, index } = props.match;
-		if (!input.slice(0, index).includes('`')) handler(props);
+		if (!OPEN_CODE.test(input.slice(0, index))) handler(props);
 	};
 	return rule;
 }
@@ -114,10 +116,10 @@ function delimitCode(node, index) {
 function dropUnclosedEmphasis(node, index, siblings) {
 	if (!isCode(node)) return node;
 	const touching = [
-		/^\S/.test(node.text) &&
-			letterBeside(node, siblings[index - 1], /[\p{L}\p{N}]$/u),
-		/\S$/.test(node.text) &&
-			letterBeside(node, siblings[index + 1], /^[\p{L}\p{N}]/u),
+		/^(\S|\s+$)/.test(node.text) &&
+			letterBeside(node, siblings[index - 1], /[^\s\p{P}\p{S}]$/u),
+		/(\S|^\s+)$/.test(node.text) &&
+			letterBeside(node, siblings[index + 1], /^[^\s\p{P}\p{S}]/u),
 	].filter(Boolean);
 	const marks = node.marks.filter(
 		({ type }) =>

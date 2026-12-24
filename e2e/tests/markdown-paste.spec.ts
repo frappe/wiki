@@ -136,6 +136,9 @@ test.describe('Markdown Paste (#609)', () => {
 		await pasteIntoEditor(page, '', '<div> then `_id` and _really_ run</div>');
 		await expect(editor.locator('code').last()).toHaveText('_id');
 		await expect(editor.locator('em')).toHaveText('really');
+
+		await page.keyboard.type(' it`s a **big** win');
+		await expect(editor.locator('strong')).toHaveText('big');
 	});
 
 	test('pasted inline code keeps its link and bold', async ({ page, wiki }) => {
