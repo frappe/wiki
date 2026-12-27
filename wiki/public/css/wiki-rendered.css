@@ -36,6 +36,7 @@
    isn't code any more — present it as a centered figure: the diagram floats on
    a soft surface with breathing room, not crammed top-left in a code box. */
 .wiki-rendered pre.mermaid[data-processed] {
+  direction: inherit;
   /* Block, not flex: Pele lays its error line out below the drawing. */
   display: block;
   padding: 2rem 1.5rem;

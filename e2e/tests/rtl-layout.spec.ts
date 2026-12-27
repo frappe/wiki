@@ -310,3 +310,68 @@ test('a long Arabic space name keeps its letters whole and still truncates', asy
 	expect(fit).toEqual({ insideRow: true, truncated: true });
 	await context.close();
 });
+
+test('RTL Mermaid labels and previous/next arrows survive reader navigation', async ({
+	browser,
+	baseURL,
+	wiki,
+}) => {
+	const diagram =
+		'```mermaid\nflowchart TD\n  A["07:00: إجازات تبدأ اليوم"] --> B["دوام اليوم:"]\n```\n';
+	const space = await wiki.space({
+		roles: [{ role: 'Guest', permission_level: 'Read' }],
+		pages: [
+			{ title: 'Start', content: diagram },
+			{ title: 'Middle', content: `${diagram}\n${CONTENT}` },
+			{ title: 'End', content: diagram },
+		],
+	});
+	const context = await browser.newContext({
+		baseURL,
+		locale: 'ar',
+		storageState: SIGNED_OUT,
+	});
+	const page = await context.newPage();
+	await page.goto(`/${space.page('Start').route}`);
+	const nav = page.locator('#wiki-nav-buttons');
+	const expectArrowsFlipped = async () => {
+		for (const svg of await nav.locator('a > svg').all()) {
+			await expect(svg).toHaveCSS('scale', '-1 1');
+		}
+	};
+	await expect(page.locator('.mermaid svg text').first()).toHaveCSS(
+		'direction',
+		'rtl',
+	);
+	await expect(nav.locator('a > svg')).toHaveCount(1);
+	await expectArrowsFlipped();
+	await page.evaluate(() => {
+		document.body.dataset.rtlNavigationProbe = 'same-document';
+	});
+	await nav.getByRole('link', { name: 'Middle' }).click();
+	await expect(page).toHaveURL(new RegExp(`/${space.page('Middle').route}$`));
+	await expect(page.locator('body')).toHaveAttribute(
+		'data-rtl-navigation-probe',
+		'same-document',
+	);
+	await expect(nav.locator('a > svg')).toHaveCount(2);
+	await expectArrowsFlipped();
+	await expect(page.locator('.mermaid svg text').first()).toHaveCSS(
+		'direction',
+		'rtl',
+	);
+	const lastLabel = page.locator('.mermaid svg .pele-node[data-id="B"] text');
+	const colonOnLeft = await lastLabel.evaluate((el) => {
+		const text = el as SVGTextElement;
+		const colon = text.textContent?.indexOf(':') ?? -1;
+		return (
+			colon > 0 &&
+			text.getStartPositionOfChar(colon).x < text.getStartPositionOfChar(0).x
+		);
+	});
+	expect(colonOnLeft).toBe(true);
+	await expect(
+		page.locator('.wiki-rendered pre:not(.mermaid)').first(),
+	).toHaveCSS('direction', 'ltr');
+	await context.close();
+});

@@ -25,6 +25,22 @@
   --pele-series-8: var(--chart-categorical-8);
 }
 
+/* Pele embeds direction:ltr on its SVG. After mounting, the drawing must
+   follow the containing text direction (including nested dir overrides).
+   Keep the renderer's physical start/end text anchors in place. */
+svg.pele {
+  direction: inherit !important;
+}
+
+svg.pele:dir(rtl),
+svg.pele:dir(rtl) [text-anchor="start"] {
+  text-anchor: end;
+}
+
+svg.pele:dir(rtl) [text-anchor="end"] {
+  text-anchor: start;
+}
+
 /* ER entities follow Frappe Insights' table cards: a raised card, a medium
    weight name, rows split by hairlines instead of zebra stripes. */
 .pele-er {
