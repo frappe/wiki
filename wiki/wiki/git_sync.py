@@ -27,7 +27,7 @@ import frappe
 import requests
 import yaml
 from frappe import _
-from frappe.utils import now_datetime
+from frappe.utils import get_hook_method, now_datetime
 from frappe.website.utils import cleanup_page_name
 
 from wiki.api.wiki_space import lock_wiki_space
@@ -235,7 +235,8 @@ def _import_repo_image(
 
 	Idempotent per (space, blob SHA): the File is named ``gitimg-<sha>.<ext>`` and
 	attached to the Wiki Space, so an unchanged image SHA reuses the existing File
-	(no re-upload, no content churn). WebP conversion runs when the setting is on.
+	(no re-upload, no content churn), unless its file is gone from disk, which imports
+	the image again. WebP conversion runs when the setting is on.
 	"""
 	ext = ("." + repo_path.rsplit(".", 1)[1].lower()) if "." in repo_path else ""
 	stem = f"gitimg-{sha}"
@@ -246,11 +247,12 @@ def _import_repo_image(
 			"attached_to_name": space.name,
 			"file_name": ["like", f"{stem}.%"],
 		},
-		fields=["file_url"],
-		limit=1,
+		pluck="name",
 	)
-	if existing:
-		return existing[0].file_url
+	for file_name in existing:
+		file_doc = frappe.get_doc("File", file_name)
+		if not _is_missing_from_disk(file_doc):
+			return file_doc.file_url
 
 	image_bytes = _fetch_blob_bytes(repo, sha, token)
 	file_doc = frappe.get_doc(
@@ -271,6 +273,15 @@ def _import_repo_image(
 	):
 		return convert_file_to_webp(file_doc) or file_doc.file_url
 	return file_doc.file_url
+
+
+def _is_missing_from_disk(file_doc: frappe.Document) -> bool:
+	"""True only when this site stores the file itself: a remote URL or a `write_file` hook keeps it elsewhere."""
+	if get_hook_method("write_file") or not (file_doc.file_url or "").startswith(
+		("/files/", "/private/files/")
+	):
+		return False
+	return not file_doc.exists_on_disk()
 
 
 def _delete_unused_images(space: frappe.Document) -> None:

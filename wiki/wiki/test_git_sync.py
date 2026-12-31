@@ -1225,6 +1225,58 @@ class TestGitSyncImages(FrappeTestCase):
 		self.assertRegex(content, r"/files/gitimg-[^)]+\.png")
 		self.assertNotIn(".webp", content)
 
+	def test_failed_webp_conversion_does_not_fail_the_sync(self):
+		from frappe.model.base_document import get_controller
+
+		self._set_webp(True)
+		space = _make_synced_space()
+		_FakeRepo({"p.md": "# P\n![logo](img/logo.png)", "img/logo.png": _PNG_1x1}).install(self)
+
+		with patch.object(get_controller("File"), "save", side_effect=frappe.PermissionError):
+			sync_space(space.name)
+
+		self.assertEqual(frappe.db.get_value("Wiki Space", space.name, "last_sync_status"), "Success")
+		image = frappe.get_doc("File", self._files_for(space)[0].name)
+		self.assertTrue(image.file_url.endswith(".png"))
+		self.assertTrue(image.exists_on_disk())
+
+	def test_image_missing_from_disk_is_restored_on_the_next_commit(self):
+		for webp in (False, True):
+			with self.subTest(webp=webp):
+				self._set_webp(webp)
+				space = _make_synced_space()
+				repo = _FakeRepo({"p.md": "# P\n![logo](img/logo.png)", "img/logo.png": _PNG_1x1})
+				repo.install(self)
+				sync_space(space.name)
+				lost = frappe.get_doc("File", self._files_for(space)[0].name)
+				Path(lost.get_full_path()).unlink()
+
+				repo.head_sha = "sha2"
+				sync_space(space.name)
+
+				content = frappe.db.get_value("Wiki Document", {"route": f"{space.route}/p"}, "content")
+				linked = [file for file in self._files_for(space) if file.file_url in content]
+				self.assertTrue(linked)
+				self.assertTrue(frappe.get_doc("File", linked[0].name).exists_on_disk())
+
+	def test_image_stored_outside_the_site_is_not_imported_again(self):
+		self._set_webp(False)
+		space = _make_synced_space()
+		repo = _FakeRepo({"docs/p.md": "# P\n![logo](img/logo.png)", "docs/img/logo.png": _PNG_1x1})
+		repo.install(self)
+		build_nodes("acme/docs", repo.tree(), "docs", space=space)
+		image = self._files_for(space)[0]
+		Path(frappe.get_doc("File", image.name).get_full_path()).unlink()
+
+		with patch.object(git_sync, "get_hook_method", return_value=lambda file_doc: None):
+			build_nodes("acme/docs", repo.tree(), "docs", space=space)
+		self.assertEqual(len(self._files_for(space)), 1)
+
+		remote_url = "https://cdn.example.com/logo.png"
+		frappe.db.set_value("File", image.name, "file_url", remote_url)
+		nodes, _, _ = build_nodes("acme/docs", repo.tree(), "docs", space=space)
+		self.assertIn(remote_url, next(n for n in nodes if n["source_path"] == "docs/p.md")["content"])
+
 
 class TestGitSyncFrontMatter(FrappeTestCase):
 	"""TB9 — leading YAML front matter is stripped before render; its `title` is used."""
@@ -1518,6 +1570,8 @@ class TestLocalDocsPreview(FrappeTestCase):
 		self.assertEqual([page.title for page in self.pages(third)], ["Set up"])
 
 	def test_sync_deletes_images_no_page_uses(self):
+		from PIL import Image
+
 		space = preview_local_docs(self.folder, self.route)
 		uploaded = frappe.get_doc(
 			{
@@ -1532,7 +1586,7 @@ class TestLocalDocsPreview(FrappeTestCase):
 			"File", {"attached_to_name": space.name, "file_name": ["like", "gitimg-%"]}, "file_url"
 		)
 
-		(self.folder / "img/logo.png").write_bytes(_PNG_1x1 + b"\0")
+		Image.new("RGB", (2, 2), "red").save(self.folder / "img/logo.png")
 		preview_local_docs(self.folder, self.route)
 
 		images = frappe.get_all(

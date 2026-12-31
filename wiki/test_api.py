@@ -5,6 +5,7 @@ import json
 import os
 import sys
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import patch
 
 import frappe
@@ -1474,81 +1475,250 @@ class TestWikiSpacePermissions(WikiFixtureMixin, FrappeTestCase):
 			space.save()
 
 
-class TestWikiWebpConversion(FrappeTestCase):
-	"""Tests for convert_file_to_webp."""
+def make_png(color, size=(8, 8)):
+	from PIL import Image
 
+	buffer = BytesIO()
+	Image.new("RGB", size, color).save(buffer, "PNG")
+	return buffer.getvalue()
+
+
+def make_random_png():
+	"""A PNG no other test has, so Frappe does not reuse the file of an identical one."""
+	return make_png(tuple(os.urandom(3)), size=(8 + os.urandom(1)[0], 8))
+
+
+class WebpTestCase(FrappeTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
-		self.webp_paths = []
+		self.files_before = self.files_on_disk()
+		self.committed_files = []
 
 	def tearDown(self):
-		for path in self.webp_paths:
-			if os.path.exists(path):
-				os.remove(path)
+		frappe.clear_messages()
 		frappe.db.rollback()
+		for name in self.committed_files:
+			frappe.delete_doc("File", name, force=True, delete_permanently=True)
+		frappe.db.commit()  # nosemgrep
 
-	def upload_png(self, color):
-		from PIL import Image
+	def files_on_disk(self):
+		return set(os.listdir(frappe.get_site_path("public", "files")))
 
-		buffer = BytesIO()
-		Image.new("RGB", (8, 8), color).save(buffer, "PNG")
+	def new_files_on_disk(self):
+		return self.files_on_disk() - self.files_before
+
+	def upload_png(self, content=None, **values):
 		return frappe.get_doc(
 			{
 				"doctype": "File",
 				"file_name": "image.png",
 				"is_private": 0,
-				"content": buffer.getvalue(),
+				"content": content or make_random_png(),
+				**values,
 			}
 		).insert()
 
-	def test_same_named_upload_does_not_overwrite_earlier_webp(self):
-		"""Clipboard pastes all arrive as `image.png`, so their `.webp` names must not collide."""
-		from frappe.utils import get_files_path
+	def commit(self, *file_docs):
+		self.committed_files += [file_doc.name for file_doc in file_docs]
+		frappe.db.commit()  # nosemgrep
 
+	def assert_row_matches_disk(self, file_doc):
+		self.assertEqual(frappe.db.get_value("File", file_doc.name, "file_url"), file_doc.file_url)
+		self.assertTrue(file_doc.exists_on_disk())
+
+
+class TestWikiWebpConversion(WebpTestCase):
+	"""Tests for convert_file_to_webp."""
+
+	def test_row_describes_the_webp_file(self):
 		from wiki.api import convert_file_to_webp
 
-		first_url = convert_file_to_webp(self.upload_png((255, 0, 0)))
-		second_url = convert_file_to_webp(self.upload_png((0, 0, 255)))
-		self.webp_paths = [get_files_path(url.split("/files/")[-1]) for url in (first_url, second_url)]
+		file_doc = self.upload_png()
+		original_stem = Path(file_doc.file_name).stem
+		url = convert_file_to_webp(file_doc)
+
+		self.assertTrue(url.endswith(".webp"))
+		self.assertEqual(file_doc.file_name, f"{original_stem}.webp")
+		self.assertEqual(file_doc.file_type, "WEBP")
+		self.assertEqual(file_doc.file_size, os.path.getsize(file_doc.get_full_path()))
+		self.assertEqual(frappe.db.count("File", {"file_url": url}), 1)
+		self.assert_row_matches_disk(file_doc)
+
+	def test_same_named_upload_does_not_overwrite_earlier_webp(self):
+		"""Clipboard pastes all arrive as `image.png`, so their `.webp` names must not collide."""
+		from wiki.api import convert_file_to_webp
+
+		first_url = convert_file_to_webp(self.upload_png())
+		second_url = convert_file_to_webp(self.upload_png())
 
 		self.assertNotEqual(first_url, second_url)
 
 	def test_concurrent_same_named_uploads_do_not_overwrite(self):
-		"""Images pasted together upload in parallel. Both requests saw the same `.webp` name as free,
-		and the second write replaced the first image. Simulate the other request winning the race."""
-		from unittest.mock import patch
-
-		from frappe.utils import get_files_path
+		"""Images pasted together upload in parallel, and each request sees the same `.webp` name as free."""
+		from frappe.model.base_document import get_controller
 
 		from wiki.api import convert_file_to_webp
 
-		taken_name = f"race-{frappe.generate_hash(length=8)}.webp"
-		taken_path = get_files_path(taken_name)
-		with open(taken_path, "wb") as f:
-			f.write(b"the other request's image")
-		self.webp_paths = [taken_path]
+		first, second = self.upload_png(), self.upload_png()
+		file_module = get_controller("File").write_file.__module__
+		with patch(f"{file_module}.generate_file_name", side_effect=lambda name, **kwargs: name):
+			convert_file_to_webp(first)
+			first_content = Path(first.get_full_path()).read_bytes()
+			convert_file_to_webp(second)
 
-		file_doc = self.upload_png((0, 255, 0))
-		with patch("frappe.core.doctype.file.utils.generate_file_name", return_value=taken_name):
-			url = convert_file_to_webp(file_doc)
-		self.webp_paths.append(get_files_path(url.split("/files/")[-1]))
+		self.assertNotEqual(first.file_url, second.file_url)
+		self.assertEqual(Path(first.get_full_path()).read_bytes(), first_content)
 
-		self.assertNotEqual(url, f"/files/{taken_name}")
-		self.assertTrue(url.endswith(".webp"))
-		with open(taken_path, "rb") as f:
-			self.assertEqual(f.read(), b"the other request's image")
+	def test_failure_at_any_step_keeps_the_original(self):
+		from frappe.model.base_document import get_controller
 
+		from wiki.api import convert_file_to_webp
 
-class TestUploadWikiAsset(FrappeTestCase):
-	"""Tests for upload_wiki_asset."""
+		controller = get_controller("File")
+		failures = {
+			"encode": patch("wiki.api._get_webp_content", side_effect=OSError("cannot encode")),
+			"store": patch.object(controller, "after_insert", side_effect=OSError("disk full")),
+			"save": patch.object(controller, "save", side_effect=frappe.PermissionError("not allowed")),
+			"clean up": patch("wiki.api.frappe.delete_doc", side_effect=frappe.LinkExistsError("linked")),
+		}
+		for step, failure in failures.items():
+			with self.subTest(step=step):
+				file_doc = self.upload_png()
+				original_url = file_doc.file_url
+				errors = frappe.db.count("Error Log", {"method": "Wiki WebP conversion failed"})
 
-	def tearDown(self):
-		frappe.clear_messages()
+				with failure:
+					url = convert_file_to_webp(file_doc)
+				self.commit(file_doc)
+
+				self.assertEqual(url, original_url)
+				self.assertEqual(file_doc.file_url, original_url)
+				self.assert_row_matches_disk(file_doc)
+				self.assertFalse([name for name in self.new_files_on_disk() if name.endswith(".webp")])
+				self.assertEqual(
+					frappe.db.count("Error Log", {"method": "Wiki WebP conversion failed"}), errors + 1
+				)
+
+	def test_deadlock_and_timeouts_are_not_swallowed(self):
+		from frappe.model.base_document import get_controller
+		from rq.timeouts import JobTimeoutException
+
+		from wiki.api import convert_file_to_webp
+
+		for error in (frappe.QueryDeadlockError, frappe.QueryTimeoutError, JobTimeoutException):
+			with self.subTest(error=error.__name__):
+				file_doc = self.upload_png()
+				original_name = os.path.basename(file_doc.file_url)
+				with patch.object(get_controller("File"), "save", side_effect=error):
+					with self.assertRaises(error):
+						convert_file_to_webp(file_doc)
+				self.assertIn(original_name, self.new_files_on_disk())
+
+		frappe.db.rollback()
+		self.assertEqual(self.new_files_on_disk(), set())
+
+	def test_original_is_deleted_only_on_commit(self):
+		from wiki.api import convert_file_to_webp
+
+		file_doc = self.upload_png()
+		original_name = os.path.basename(file_doc.file_url)
+		convert_file_to_webp(file_doc)
+		self.assertIn(original_name, self.new_files_on_disk())
+
+		self.commit(file_doc)
+		self.assertEqual(self.new_files_on_disk(), {os.path.basename(file_doc.file_url)})
+
+	def test_rollback_restores_an_original_committed_earlier(self):
+		from wiki.api import convert_file_to_webp
+
+		file_doc = self.upload_png()
+		self.commit(file_doc)
+		original_url = file_doc.file_url
+
+		convert_file_to_webp(file_doc)
 		frappe.db.rollback()
 
-	def test_broken_pdf_is_rejected_with_a_readable_reason(self):
-		from unittest.mock import patch
+		file_doc.reload()
+		self.assertEqual(file_doc.file_url, original_url)
+		self.assert_row_matches_disk(file_doc)
+		self.assertEqual(self.new_files_on_disk(), {os.path.basename(original_url)})
 
+	def test_rollback_of_upload_and_conversion_leaves_no_file(self):
+		from wiki.api import convert_file_to_webp
+
+		convert_file_to_webp(self.upload_png())
+		frappe.db.rollback()
+
+		self.assertEqual(self.new_files_on_disk(), set())
+
+	def test_original_shared_with_another_row_is_kept(self):
+		from wiki.api import convert_file_to_webp
+
+		content = make_random_png()
+		converted, other = self.upload_png(content), self.upload_png(content)
+		self.assertEqual(converted.file_url, other.file_url)
+
+		convert_file_to_webp(converted)
+		self.commit(converted, other)
+
+		self.assert_row_matches_disk(converted)
+		self.assert_row_matches_disk(other)
+
+	def test_converts_when_file_url_must_belong_to_a_row(self):
+		"""Some Frappe builds refuse to point a public File at a URL that no File row has."""
+		from frappe.model.base_document import get_controller
+
+		from wiki.api import convert_file_to_webp
+
+		controller = get_controller("File")
+		validate = controller.validate
+
+		def refuse_unknown_url(file_doc):
+			validate(file_doc)
+			if (
+				not file_doc.is_new()
+				and file_doc.has_value_changed("file_url")
+				and not frappe.db.exists("File", {"file_url": file_doc.file_url})
+			):
+				raise frappe.PermissionError
+
+		with patch.object(controller, "validate", refuse_unknown_url):
+			url = convert_file_to_webp(self.upload_png())
+
+		self.assertTrue(url.endswith(".webp"))
+
+
+class TestUploadWikiAsset(WebpTestCase):
+	"""Tests for upload_wiki_asset."""
+
+	def upload_png_as_asset(self):
+		from wiki.api import upload_wiki_asset
+
+		frappe.db.set_single_value("Wiki Settings", "auto_convert_images_to_webp", 1)
+		with patch("frappe.handler.upload_file", side_effect=self.upload_png):
+			return upload_wiki_asset()
+
+	def test_upload_returns_the_converted_file(self):
+		file_doc = self.upload_png_as_asset()
+
+		self.assertTrue(file_doc.file_name.endswith(".webp"))
+		self.assertTrue(file_doc.file_url.endswith(".webp"))
+		self.assert_row_matches_disk(file_doc)
+
+	def test_upload_survives_a_failed_conversion(self):
+		from frappe.model.base_document import get_controller
+
+		def refuse(file_doc):
+			frappe.throw(frappe._("Not allowed"), frappe.PermissionError)
+
+		with patch.object(get_controller("File"), "save", refuse):
+			file_doc = self.upload_png_as_asset()
+
+		self.assertTrue(file_doc.file_url.endswith(".png"))
+		self.assert_row_matches_disk(file_doc)
+		self.assertEqual(frappe.get_message_log(), [])
+
+	def test_broken_pdf_is_rejected_with_a_readable_reason(self):
 		from wiki.api import upload_wiki_asset
 
 		def save_broken_pdf():

@@ -1,4 +1,6 @@
 import os
+from functools import partial
+from io import BytesIO
 
 import frappe
 from frappe.translate import get_all_languages, get_all_translations
@@ -61,48 +63,13 @@ def get_translations(lang: str | None = None):
 	return get_all_translations(lang)
 
 
-def _to_webp(path_or_url: str) -> str:
-	"""Swap any file extension for `.webp` (works for both fs paths and URLs)."""
-	return os.path.splitext(path_or_url)[0] + ".webp"
-
-
-def _save_webp_without_overwrite(image, name: str) -> str:
-	"""Write `image` to a new file, never over an existing one.
-
-	generate_file_name only checks that the name is free. Two same-named
-	uploads converting at once (several images pasted together) both passed
-	that check, and the second write replaced the first image.
-	"""
-	from frappe.core.doctype.file.utils import get_file_name
-	from frappe.utils import get_files_path
-
-	for _ in range(5):
-		path = get_files_path(name)
-		try:
-			# nosemgrep: frappe-security-file-traversal
-			f = open(path, "xb")
-		except FileExistsError:
-			name = get_file_name(name, frappe.generate_hash(length=6))
-			continue
-		try:
-			with f:
-				image.save(f, "WEBP")
-		except Exception:
-			os.remove(path)
-			raise
-		return name
-	raise FileExistsError(name)
-
-
 def convert_file_to_webp(file_doc) -> str:
 	"""Convert a local PNG/JPEG File doc to WebP in place.
 
-	Replaces the file on disk, deletes the original, and updates the doc's
-	file_url. Returns the new (or unchanged, if not convertible) file_url.
+	Returns the new file_url, or the unchanged one if the file is not convertible. When a step
+	fails, the original row and file stay as they were and the failure is logged.
 	"""
-	from frappe.core.doctype.file.file import get_local_image
-	from frappe.core.doctype.file.utils import delete_file, generate_file_name
-	from frappe.utils import get_files_path
+	from rq.timeouts import JobTimeoutException
 
 	if not file_doc:
 		return ""
@@ -112,25 +79,75 @@ def convert_file_to_webp(file_doc) -> str:
 	if not file_url.startswith("/files") or not file_url.lower().endswith(CONVERTIBLE_IMAGE_EXTENSIONS):
 		return file_url
 
-	webp_name = generate_file_name(_to_webp(file_doc.file_name or os.path.basename(file_url)))
-
+	message_count = len(frappe.local.message_log)
+	webp_file = frappe.new_doc("File")
+	frappe.db.savepoint("webp_conversion")
 	try:
-		image, _, _ = get_local_image(file_url)
-		webp_name = _save_webp_without_overwrite(image, webp_name)
-	except Exception:
-		# Corrupt or unsupported image — keep the original upload rather than
-		# failing the whole request and losing the author's image.
+		_replace_with_webp(file_doc, webp_file)
+	except frappe.QueryDeadlockError:
+		# The database already rolled back the whole transaction, savepoint included.
+		raise
+	except Exception as error:
+		frappe.db.rollback(save_point="webp_conversion")
+		if not webp_file.get("blob"):
+			_delete_file_without_row(webp_file.file_url)
+		file_doc.reload()
+		if isinstance(error, frappe.QueryTimeoutError | JobTimeoutException):
+			raise
+
+		del frappe.local.message_log[message_count:]
 		frappe.log_error(title="Wiki WebP conversion failed")
-		return file_url
-
-	# delete_file resolves public/private from the URL's leading segment, so it
-	# must be given the /files/... url — not the absolute filesystem path.
-	delete_file(file_url)
-
-	file_doc.file_url = f"/files/{webp_name}"
-	file_doc.file_name = webp_name
-	file_doc.save()
+	else:
+		frappe.db.release_savepoint("webp_conversion")
 	return file_doc.file_url
+
+
+def _replace_with_webp(file_doc, webp_file) -> None:
+	"""Move `file_doc` to a WebP copy of its image, which `webp_file` stores through the File API."""
+	original_url = file_doc.file_url
+	delete_original = partial(_delete_file_without_row, original_url)
+	# Frappe's garbage collection owns the bytes of a blob.
+	original_has_blob = bool(file_doc.get("blob"))
+	if not original_has_blob:
+		frappe.db.after_rollback.add(delete_original)
+
+	stem = os.path.splitext(file_doc.file_name or os.path.basename(original_url))[0]
+	webp_file.update(
+		{
+			# File overwrites a same-named file written at the same moment, so the name must be unique.
+			"file_name": f"{stem[:60]}-{frappe.generate_hash(length=10)}.webp",
+			"is_private": file_doc.is_private,
+			"content": _get_webp_content(file_doc),
+		}
+	)
+	webp_file.flags.ignore_permissions = file_doc.flags.ignore_permissions
+	webp_file.insert()
+
+	file_doc.file_name = f"{stem}.webp"
+	for fieldname in ("file_url", "file_type", "file_size", "content_hash", "blob"):
+		if file_doc.meta.has_field(fieldname):
+			file_doc.set(fieldname, webp_file.get(fieldname))
+	file_doc.save()
+	frappe.delete_doc("File", webp_file.name, ignore_permissions=True, delete_permanently=True)
+
+	if not original_has_blob:
+		frappe.db.after_commit.add(delete_original)
+
+
+def _get_webp_content(file_doc) -> bytes:
+	from PIL import Image
+
+	buffer = BytesIO()
+	with Image.open(BytesIO(file_doc.get_content())) as image:
+		image.save(buffer, "WEBP")
+	return buffer.getvalue()
+
+
+def _delete_file_without_row(file_url: str | None) -> None:
+	from frappe.core.doctype.file.utils import delete_file
+
+	if file_url and file_url.startswith("/files/") and not frappe.db.exists("File", {"file_url": file_url}):
+		delete_file(file_url)
 
 
 @frappe.whitelist()
