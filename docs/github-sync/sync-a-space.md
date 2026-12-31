@@ -29,6 +29,8 @@ The badge next to the button shows the state of the last sync: **Sync in progres
 
 If the branch has no new commit since the last sync, the sync changes nothing.
 
+Only one sync of a space runs at a time. If someone pushes or clicks **Sync now** during a sync, the wiki syncs again after that sync and gets the newest commit.
+
 ## The Git Sync tab
 
 To see the details of a synced space, click **...** next to the space name, click **Space settings**, then click **Git Sync**.
@@ -57,6 +59,7 @@ A failed sync has the **Error** status, and its row in **Sync History** shows th
 - The sidebar config file is not valid YAML or JSON.
 - The GitHub App cannot get to the repository, for example after someone removes the App from it.
 - The repository is too large for GitHub to list. Set a smaller **Docs folder**.
+- The server or its worker stopped during the sync. The row in **Sync History** shows **Error** after the next sync starts.
 
 Fix the cause in the repository, then push or click **Sync now**.
 

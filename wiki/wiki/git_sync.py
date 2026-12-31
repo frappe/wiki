@@ -20,14 +20,18 @@ import json
 import posixpath
 import re
 from collections import defaultdict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 import frappe
 import requests
 import yaml
+from filelock import FileLock, Timeout
 from frappe import _
-from frappe.utils import now_datetime
+from frappe.utils import get_site_path, now_datetime
+from frappe.utils.synchronization import LOCKS_DIR
 from frappe.website.utils import cleanup_page_name
 
 from wiki.api.wiki_space import lock_wiki_space
@@ -43,6 +47,7 @@ from wiki.frappe_wiki.doctype.wiki_revision.wiki_revision import (
 	get_revision_item_map,
 )
 from wiki.telemetry import capture, error_kind
+from wiki.utils import see_latest_rows_after_lock_wait
 from wiki.wiki.doctype.wiki_space.wiki_space import space_name_from_route
 
 GITHUB_API = "https://api.github.com"
@@ -1120,22 +1125,32 @@ def sync_space(
 	``trigger`` records what kicked the run (``Manual`` button vs ``Webhook`` push)
 	so the sync log surfaces real-time delivery.
 	"""
-	space = frappe.get_doc("Wiki Space", space_name)
-	if not space.git_synced:
+	if not frappe.db.get_value("Wiki Space", space_name, "git_synced"):
 		return
 
-	log_name = _start_sync_log(space_name, trigger)
+	with _sync_turn(space_name) as is_my_turn:
+		if is_my_turn:
+			_run_sync(space_name, token, trigger, folder)
+			_commit_job()
 
+
+def _run_sync(space_name: str, token: str | None, trigger: str, folder: LocalFolder | None) -> None:
+	if _is_background_job():
+		see_latest_rows_after_lock_wait()
+		frappe.db.set_value("Wiki Space", space_name, "last_sync_status", "Running", update_modified=False)
+	_close_interrupted_sync_logs(space_name)
+	log_name = _start_sync_log(space_name, trigger)
+	# Emit immediately (not after_commit) so anyone viewing the space sees the
+	# in-progress state right away rather than at job end.
+	_publish_sync_status(space_name, "Running", after_commit=False)
+	_commit_job()
+
+	space = frappe.get_doc("Wiki Space", space_name)
 	if not folder and (not space.repo_full_name or not space.branch):
 		message = _("Repository and branch are required for git sync.")
 		_record_error(space_name, message)
 		_finalize_sync_log(log_name, "Error", error=message)
 		return
-
-	frappe.db.set_value("Wiki Space", space_name, "last_sync_status", "Running", update_modified=False)
-	# Emit immediately (not after_commit) so anyone viewing the space sees the
-	# in-progress state right away rather than at job end.
-	_publish_sync_status(space_name, "Running", after_commit=False)
 
 	try:
 		# Private repos: mint a short-lived installation token on demand (never stored).
@@ -1153,7 +1168,6 @@ def sync_space(
 
 		tree = _fetch_tree(repo, head_sha, token)
 		config = load_wiki_config(repo, tree, space.docs_subdir, token)
-		_record_config(space_name, config)
 		if config and config.get("sidebar"):
 			nodes, root_content, _root_landing = build_nodes_from_config(
 				repo, tree, config, space.docs_subdir, token, space=space
@@ -1162,7 +1176,10 @@ def sync_space(
 			nodes, root_content, _root_landing = build_nodes(
 				repo, tree, space.docs_subdir, token, space=space
 			)
+		# Keeps the imported images if a later step fails, and lets `lock_wiki_space` see the latest rows.
+		_commit_job()
 		counts = _sync_to_live(space, nodes, root_content, _root_landing, head_sha)
+		_record_config(space_name, config)
 		_delete_unused_images(space)
 		_record_success(space_name, head_sha)
 		_finalize_sync_log(log_name, "Success", commit_sha=head_sha, counts=counts)
@@ -1174,6 +1191,51 @@ def sync_space(
 		error = frappe.get_traceback(with_context=False)
 		_record_error(space_name, error)
 		_finalize_sync_log(log_name, "Error", error=error)
+
+
+@contextmanager
+def _sync_turn(space_name: str) -> Iterator[bool]:
+	"""Let one sync of a space run at a time. The OS drops these locks if the worker dies.
+
+	One background job waits for the running sync. Any other job gets ``False`` and can
+	stop: the job that waits has yet to look up the newest commit, so it covers them all.
+	"""
+	lock_path = get_site_path(LOCKS_DIR, f"wiki_git_sync_{space_name}")
+	running = FileLock(f"{lock_path}.lock")
+	next_in_line = FileLock(f"{lock_path}_next.lock")
+
+	if _is_background_job():
+		try:
+			next_in_line.acquire(timeout=0)
+		except Timeout:
+			yield False
+			return
+		try:
+			# Ends this job's snapshot, so that it reads what the running sync wrote.
+			_commit_job()
+			running.acquire()
+		finally:
+			next_in_line.release()
+	else:
+		try:
+			running.acquire(timeout=0)
+		except Timeout:
+			frappe.throw(_("This space is already syncing. Try again when the sync is done."))
+
+	try:
+		yield True
+	finally:
+		running.release()
+
+
+def _is_background_job() -> bool:
+	return bool(getattr(frappe.local, "job", None))
+
+
+def _commit_job() -> None:
+	"""Commit when a background job owns the transaction. An inline caller commits its own."""
+	if _is_background_job():
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 
 def preview_local_docs(path: str | Path, route: str, space_name: str | None = None) -> frappe.Document:
@@ -1282,6 +1344,23 @@ def _start_sync_log(space_name: str, trigger: str = "Manual") -> str:
 	log.started_at = now_datetime()
 	log.insert(ignore_permissions=True)
 	return log.name
+
+
+def _close_interrupted_sync_logs(space_name: str) -> None:
+	"""Only one sync runs at a time, so a log that still says Running belongs to a dead worker."""
+	interrupted = {"wiki_space": space_name, "status": "Running"}
+	if not frappe.db.exists("Wiki Git Sync Log", interrupted):
+		return
+	frappe.db.set_value(
+		"Wiki Git Sync Log",
+		interrupted,
+		{
+			"status": "Error",
+			"finished_at": now_datetime(),
+			"error": _("The sync stopped before it was done. The server or its worker may have restarted."),
+		},
+		update_modified=False,
+	)
 
 
 def _finalize_sync_log(
