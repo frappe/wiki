@@ -8,6 +8,7 @@ from frappe.query_builder.functions import Concat, Length, Substring
 from frappe.website.utils import clear_cache as clear_website_cache
 
 from wiki.telemetry import capture
+from wiki.utils import see_latest_rows_after_lock_wait
 
 _CHILD_ROW_META_FIELDS = {
 	"name",
@@ -198,14 +199,16 @@ class WikiSpace(Document):
 		if not self.git_synced:
 			frappe.throw(_("This Wiki Space is not git-synced."))
 
+		see_latest_rows_after_lock_wait()
+		frappe.db.set_value("Wiki Space", self.name, "last_sync_status", "Pending", update_modified=False)
 		frappe.enqueue(
 			"wiki.wiki.git_sync.sync_space",
 			queue="long",
 			job_name=f"wiki_git_sync:{self.name}",
+			enqueue_after_commit=True,
 			space_name=self.name,
 			token=None,
 		)
-		frappe.db.set_value("Wiki Space", self.name, "last_sync_status", "Pending", update_modified=False)
 		return {"status": "queued"}
 
 	def create_root_group(self):
