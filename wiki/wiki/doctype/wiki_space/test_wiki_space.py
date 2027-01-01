@@ -12,15 +12,17 @@ from wiki.frappe_wiki.doctype.wiki_change_request.wiki_change_request import (
 	merge_change_request,
 	update_cr_page,
 )
+from wiki.frappe_wiki.doctype.wiki_document.wiki_document import resolve_wiki_links
 from wiki.frappe_wiki.doctype.wiki_document.wiki_sqlite_search import WikiSQLiteSearch
 from wiki.tests import WikiTestCase as FrappeTestCase
-from wiki.tests.factory import WikiFixtureMixin, make_space, unique_route
+from wiki.tests.factory import WikiFixtureMixin, make_document, make_space, unique_route
 from wiki.wiki.doctype.wiki_space.patches import backfill_space_name
 from wiki.wiki.doctype.wiki_space.patches.v3 import (
 	migrate_orphan_pages_to_wiki_document,
 	migrate_to_new_tree_document_structure,
 )
 from wiki.wiki.doctype.wiki_space.wiki_space import clone_wiki_space, space_name_from_route
+from wiki.wiki.markdown import render_markdown
 
 
 class TestWikiSpaceClone(WikiFixtureMixin, FrappeTestCase):
@@ -107,6 +109,33 @@ class TestWikiSpaceClone(WikiFixtureMixin, FrappeTestCase):
 		self.assertEqual(new_page["route"], expected_route)
 		self.assertEqual(new_page["content"], self.page_doc.content)
 		self.assertEqual(new_page["parent_wiki_document"], new_group["name"])
+
+	def test_internal_links_open_the_copied_pages(self):
+		page_a = self.page_doc
+		page_b = make_document(
+			self.group_doc.name,
+			title="Page B",
+			content=f'<table><tr><td><a href="wiki:{page_a.doc_key}">A</a></td></tr></table>',
+		)
+		# Page A is copied first, so its link names a page that has no copy yet.
+		page_a.content = f"[B](wiki:{page_b.doc_key}) and [gone](wiki:a1b2c3d4e5f6)"
+		page_a.is_published = 1
+		page_a.save()
+
+		clone = self.wiki.track_space(clone_wiki_space(self.space.name, unique_route("clone-space")))
+		for source, target in ((page_a, page_b), (page_b, page_a)):
+			copy, copied_target = (
+				frappe.get_last_doc("Wiki Document", {"wiki_space": clone, "title": doc.title})
+				for doc in (source, target)
+			)
+			self.assertNotEqual(copy.doc_key, source.doc_key)
+			html = resolve_wiki_links(render_markdown(copy.content), clone)
+			self.assertIn(f'href="/{copied_target.route}"', html)
+
+			# The source page is left as it was.
+			source.reload()
+			html = resolve_wiki_links(render_markdown(source.content), self.space.name)
+			self.assertIn(f'href="/{target.route}"', html)
 
 	def tearDown(self):
 		frappe.db.rollback()
