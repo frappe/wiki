@@ -1,5 +1,7 @@
 # Copyright (c) 2023, Frappe and contributors
 # For license information, please see license.txt
+import re
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -8,6 +10,7 @@ from frappe.query_builder.functions import Concat, Length, Substring
 from frappe.website.utils import clear_cache as clear_website_cache
 
 from wiki.telemetry import capture
+from wiki.wiki.markdown import WIKI_LINK_PREFIX
 
 _CHILD_ROW_META_FIELDS = {
 	"name",
@@ -451,6 +454,7 @@ def _clone_wiki_documents(space: Document, new_space: Document) -> None:
 		"Wiki Document",
 		fields=[
 			"name",
+			"doc_key",
 			"title",
 			"slug",
 			"route",
@@ -472,6 +476,8 @@ def _clone_wiki_documents(space: Document, new_space: Document) -> None:
 	old_root = space.root_group
 	new_root = new_space.root_group
 	name_map = {old_root: new_root}
+	# Chosen before the first insert, because a page can link to one that is copied after it.
+	new_keys = {doc["doc_key"]: frappe.generate_hash(length=12) for doc in docs if doc["doc_key"]}
 
 	for doc in docs:
 		if doc["name"] == old_root:
@@ -479,6 +485,7 @@ def _clone_wiki_documents(space: Document, new_space: Document) -> None:
 
 		parent_name = name_map.get(doc.get("parent_wiki_document"))
 		new_doc = frappe.new_doc("Wiki Document")
+		new_doc.doc_key = new_keys.get(doc["doc_key"])
 		new_doc.title = doc.get("title")
 		new_doc.slug = doc.get("slug")
 		new_doc.route = _clone_route(doc.get("route"), space.route, new_space.route)
@@ -488,7 +495,7 @@ def _clone_wiki_documents(space: Document, new_space: Document) -> None:
 		new_doc.is_published = doc.get("is_published")
 		new_doc.is_external_link = doc.get("is_external_link")
 		new_doc.external_url = doc.get("external_url")
-		new_doc.content = doc.get("content")
+		new_doc.content = _retarget_wiki_links(doc.get("content"), new_keys)
 		new_doc.parent_wiki_document = parent_name
 
 		new_doc.insert(ignore_permissions=True)
@@ -504,6 +511,17 @@ def _clone_wiki_documents(space: Document, new_space: Document) -> None:
 			)
 
 		name_map[doc["name"]] = new_doc.name
+
+
+def _retarget_wiki_links(content: str | None, new_keys: dict[str, str]) -> str | None:
+	"""Point internal links at the copied pages, since they only resolve inside their own space."""
+	if not content:
+		return content
+	return re.sub(
+		rf"\b{WIKI_LINK_PREFIX}(\w+)",
+		lambda match: WIKI_LINK_PREFIX + new_keys.get(match[1], match[1]),
+		content,
+	)
 
 
 def _clone_route(route: str, old_base: str, new_base: str):
